@@ -8,11 +8,20 @@ import type { ServerJobRequest } from "@/lib/domain/job-requests.types";
 /** Maximum time allowed for the public job request sheet request. */
 const FETCH_TIMEOUT_MS = 15_000;
 
+/**
+ * Minimum full days a pending request must have been waiting before the digest
+ * nudges its team. Freshly submitted requests are given time to be picked up
+ * normally, so they are held back until they cross this cutoff.
+ */
+export const JOB_REQUEST_MIN_WAITING_DAYS = 2;
+
+/** Milliseconds in one day, used for waiting-time math. */
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
 /** Column names used to locate fields in the sheet's header row. */
 const COLUMNS = {
   team: ["what team does this job / server action correspond to?"],
   jobNames: ["what is the name of the job(s) to be run?"],
-  requestType: ["which type of request are you submitting?"],
   status: ["status"],
   prUrl: [
     "link to the pr which needs to be deployed to the backup server for testing:",
@@ -154,16 +163,75 @@ export function resolveJobRequestTeamKey(teamValue: string): string | null {
   return null;
 }
 
+/** Matches the `M/D/YYYY H:MM[:SS]` timestamps that Sheets exports for forms. */
+const SHEET_TIMESTAMP_PATTERN =
+  /^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?$/;
+
+/**
+ * Parses a Google Forms timestamp exported by Sheets.
+ *
+ * Form timestamps are recorded in the form owner's timezone. Oppia's sheets use
+ * IST, which also matches the dashboard's existing date handling, so the naive
+ * value is interpreted as Asia/Kolkata.
+ *
+ * @param value The raw timestamp cell.
+ * @returns The parsed date, or null when the value is missing or unparseable.
+ */
+function parseSheetTimestamp(value: string): Date | null {
+  const trimmed = value.trim();
+
+  if (!trimmed) {
+    return null;
+  }
+
+  const match = SHEET_TIMESTAMP_PATTERN.exec(trimmed);
+
+  if (!match) {
+    const fallback = new Date(trimmed);
+
+    return Number.isNaN(fallback.getTime()) ? null : fallback;
+  }
+
+  const [, month, day, year, hour, minute, second] = match;
+  const parsed = new Date(
+    `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}T${hour.padStart(
+      2,
+      "0",
+    )}:${minute}:${second ?? "00"}+05:30`,
+  );
+
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+/**
+ * Counts the full days a request has been waiting.
+ *
+ * @param submittedAt The parsed submission time, or null when unknown.
+ * @param now The reference time for the calculation.
+ * @returns The number of full days waiting, or null when the submission time is unknown.
+ */
+function getWaitingDays(submittedAt: Date | null, now: Date): number | null {
+  if (!submittedAt) {
+    return null;
+  }
+
+  const elapsedMs = now.getTime() - submittedAt.getTime();
+
+  return elapsedMs <= 0 ? 0 : Math.floor(elapsedMs / MS_PER_DAY);
+}
+
 /**
  * Builds a job request from one parsed sheet row.
  *
  * @param row The parsed CSV row.
  * @param indexes The located column indexes.
+ * @param now The reference time used to measure how long the request has waited.
  * @returns The job request, or null when the row has no job names.
  */
 function mapJobRequestRow(
   row: string[],
   indexes: Record<SheetColumn, number>,
+  now: Date,
 ): ServerJobRequest | null {
   const jobNames = parseJobNames(getCell(row, indexes.jobNames));
 
@@ -172,34 +240,47 @@ function mapJobRequestRow(
   }
 
   const teamValue = getCell(row, indexes.team);
+  const rawSubmittedAt = getCell(row, indexes.submittedAt);
+  const submittedAt = parseSheetTimestamp(rawSubmittedAt);
 
   return {
     teamKey: resolveJobRequestTeamKey(teamValue),
     teamValue,
     jobNames,
-    requestType: getCell(row, indexes.requestType),
     status: getCell(row, indexes.status),
     prUrl: getCell(row, indexes.prUrl),
     docUrl: getCell(row, indexes.docUrl),
-    submittedAt: getCell(row, indexes.submittedAt),
+    submittedAt: submittedAt?.toISOString() ?? rawSubmittedAt,
+    waitingDays: getWaitingDays(submittedAt, now),
     submitter: getCell(row, indexes.submitter),
   };
 }
 
 /**
- * Checks whether a job request still needs attention.
+ * Checks whether a job request still needs attention. Completed rows are
+ * excluded, and so are rows that have not yet been waiting for the cutoff
+ * period. Rows with an unknown submission time are kept rather than silently
+ * dropped.
  *
  * @param request The job request to inspect.
- * @returns True when the request has jobs and is not marked complete.
+ * @returns True when the request has jobs, is not complete, and is old enough.
  */
 function isPendingJobRequest(request: ServerJobRequest): boolean {
-  return !COMPLETED_STATUS_PATTERN.test(request.status);
+  if (COMPLETED_STATUS_PATTERN.test(request.status)) {
+    return false;
+  }
+
+  return (
+    request.waitingDays === null ||
+    request.waitingDays >= JOB_REQUEST_MIN_WAITING_DAYS
+  );
 }
 
 /**
  * Fetches the pending job and server-action requests from the public tracking
- * sheet. Completed rows are filtered out so the digest only nudges teams about
- * work that is still open.
+ * sheet. Completed rows and rows that have not yet crossed the waiting cutoff
+ * are filtered out so the digest only nudges teams about work that is still
+ * open and has been waiting long enough.
  *
  * @returns The pending requests in sheet order.
  */
@@ -230,9 +311,10 @@ export async function fetchPendingJobRequests(): Promise<ServerJobRequest[]> {
 
   const indexes = getColumnIndexes(rows[0]);
   const requests: ServerJobRequest[] = [];
+  const now = new Date();
 
   for (const row of rows.slice(1)) {
-    const request = mapJobRequestRow(row, indexes);
+    const request = mapJobRequestRow(row, indexes, now);
 
     if (request && isPendingJobRequest(request)) {
       requests.push(request);

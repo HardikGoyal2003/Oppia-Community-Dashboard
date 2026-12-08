@@ -9,16 +9,16 @@ export type ServerJobRequest = {
   teamValue: string;
   /** Individual job names parsed from the sheet cell. */
   jobNames: string[];
-  /** Request type, for example `Run a Beam job on the server`. */
-  requestType: string;
   /** Current status label from the sheet. */
   status: string;
   /** Link to the PR that implements the job. */
   prUrl: string;
   /** Link to the instructions document for the person running the job. */
   docUrl: string;
-  /** When the request was submitted. */
+  /** When the request was submitted, normalized to ISO 8601 when parseable. */
   submittedAt: string;
+  /** Full days the request has been waiting when it was read; null if unknown. */
+  waitingDays: number | null;
   /** Name of the person who submitted the request. */
   submitter: string;
 };

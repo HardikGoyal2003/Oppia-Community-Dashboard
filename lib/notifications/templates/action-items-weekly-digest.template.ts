@@ -12,9 +12,10 @@ export type WeeklyDigestItem = {
 
 /** A pending server job request rendered into the weekly digest. */
 export type WeeklyDigestJob = {
-  jobNames: string[];
-  requestType: string;
-  status: string;
+  /** Name of the person who submitted the request. */
+  submitter: string;
+  /** Full days the request has been waiting; null when unknown. */
+  waitingDays: number | null;
   prUrl: string;
   docUrl: string;
 };
@@ -117,6 +118,30 @@ function formatCountLabel(
   plural: string,
 ): string {
   return `${count} ${count === 1 ? singular : plural}`;
+}
+
+/**
+ * Describes how long a pending job has been waiting.
+ *
+ * @param waitingDays Full days waited, or null when the submission time is unknown.
+ * @returns The waiting label used in the digest.
+ */
+function formatWaitingLabel(waitingDays: number | null): string {
+  if (waitingDays === null) {
+    return "waiting time unavailable";
+  }
+
+  return `waiting ${formatCountLabel(waitingDays, "day", "days")}`;
+}
+
+/**
+ * Describes who submitted a pending job.
+ *
+ * @param submitter The submitter name from the sheet.
+ * @returns The requester label used in the digest.
+ */
+function formatSubmitterLabel(submitter: string): string {
+  return submitter ? `Requested by ${submitter}` : "Requester not listed";
 }
 
 /**
@@ -244,14 +269,13 @@ export function buildWeeklyActionItemsDigest(
       const safePrUrl = getSafeHttpUrl(job.prUrl);
       const safeDocUrl = getSafeHttpUrl(job.docUrl);
       const details = [
-        job.requestType,
-        job.status ? `Status: ${job.status}` : "",
+        formatWaitingLabel(job.waitingDays),
         safePrUrl ? `PR: ${safePrUrl}` : "",
         safeDocUrl ? `Instructions: ${safeDocUrl}` : "",
       ].filter(Boolean);
 
       textLines.push(
-        `- ${job.jobNames.join(", ")}${details.length > 0 ? ` — ${details.join(" | ")}` : ""}`,
+        `- ${formatSubmitterLabel(job.submitter)} — ${details.join(" | ")}`,
       );
     }
 
@@ -292,10 +316,7 @@ export function buildWeeklyActionItemsDigest(
       const safePrUrl = getSafeHttpUrl(job.prUrl);
       const safeDocUrl = getSafeHttpUrl(job.docUrl);
       const details = [
-        job.requestType ? escapeHtml(job.requestType) : "",
-        job.status
-          ? `<span style="color:#64748b;">Status: ${escapeHtml(job.status)}</span>`
-          : "",
+        `<span style="color:#64748b;">${escapeHtml(formatWaitingLabel(job.waitingDays))}</span>`,
         safePrUrl ? `<a href="${escapeHtml(safePrUrl)}">PR</a>` : "",
         safeDocUrl
           ? `<a href="${escapeHtml(safeDocUrl)}">Instructions</a>`
@@ -304,7 +325,7 @@ export function buildWeeklyActionItemsDigest(
 
       return `
         <li style="margin:0 0 10px;">
-          <strong>${escapeHtml(job.jobNames.join(", "))}</strong>${details.length > 0 ? ` — ${details.join(" · ")}` : ""}
+          <strong>${escapeHtml(formatSubmitterLabel(job.submitter))}</strong> — ${details.join(" · ")}
         </li>`;
     })
     .join("");

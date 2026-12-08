@@ -257,9 +257,8 @@ export async function sendWeeklyActionItemDigest(
       notificationCount: item.notificationCount,
     }));
     const digestJobs: WeeklyDigestJob[] = teamJobs.map((job) => ({
-      jobNames: job.jobNames,
-      requestType: job.requestType,
-      status: job.status,
+      submitter: job.submitter,
+      waitingDays: job.waitingDays,
       prUrl: job.prUrl,
       docUrl: job.docUrl,
     }));
