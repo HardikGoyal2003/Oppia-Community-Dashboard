@@ -66,7 +66,7 @@ const CRON_JOBS: CronJobDefinition[] = [
     key: "send_action_item_digest",
     name: "Send Action Items Digest",
     description:
-      "Sync action items and send the weekly digest of current items to each team's leads.",
+      "Sync action items, read pending server job requests for each team from the shared sheet, and send the weekly digest to each team's leads.",
   },
 ];
 
@@ -256,11 +256,15 @@ export async function runCronJob(jobKey: string): Promise<CronJobRunResult> {
         summary: [
           "Cron job completed.",
           `Digest period (week starting): ${result.periodKey}.`,
-          `Teams with active items: ${result.teamsConsidered}.`,
+          `Teams with active items or jobs: ${result.teamsConsidered}.`,
           `Teams notified: ${result.teamsNotified}.`,
+          `Pending job requests: ${result.jobRequests.pendingCount} (${result.jobRequests.unmatchedTeamCount} without a matching team).`,
+          ...(result.jobRequests.error
+            ? [`Job request sheet error: ${result.jobRequests.error}`]
+            : []),
           ...result.teams.map(
             (team) =>
-              `${team.teamKey}: ${team.itemCount} item(s), ${team.recipientCount} recipient(s) — ${team.channelOutcomes
+              `${team.teamKey}: ${team.itemCount} action item(s), ${team.jobRequestCount} job(s), ${team.recipientCount} recipient(s) — ${team.channelOutcomes
                 .map(
                   (outcome) =>
                     `${outcome.channel}: ${outcome.status} (${outcome.detail})`,
@@ -269,7 +273,7 @@ export async function runCronJob(jobKey: string): Promise<CronJobRunResult> {
           ),
           ...(result.skippedTeamKeys.length > 0
             ? [
-                `Skipped (no active items or no leads): ${result.skippedTeamKeys.join(", ")}.`,
+                `Skipped (no active items or jobs, or no leads): ${result.skippedTeamKeys.join(", ")}.`,
               ]
             : []),
         ].join("\n"),

@@ -10,6 +10,15 @@ export type WeeklyDigestItem = {
   notificationCount: number;
 };
 
+/** A pending server job request rendered into the weekly digest. */
+export type WeeklyDigestJob = {
+  jobNames: string[];
+  requestType: string;
+  status: string;
+  prUrl: string;
+  docUrl: string;
+};
+
 type WeeklyDigestInput = {
   teamName: string;
   /** IST date key (`YYYY-MM-DD`). */
@@ -17,6 +26,15 @@ type WeeklyDigestInput = {
   /** Absolute app base URL; empty string yields relative links. */
   appBaseUrl: string;
   items: WeeklyDigestItem[];
+  jobs: WeeklyDigestJob[];
+  /** Public sheet where team leads can track job requests. */
+  jobRequestSheetUrl: string;
+};
+
+type DigestCopy = {
+  subject: string;
+  title: string;
+  intro: string;
 };
 
 /** Dashboard path that hosts the action item list for deep linking. */
@@ -86,41 +104,175 @@ function getReminderExplanation(notificationCount: number): string {
 }
 
 /**
- * Builds a concise weekly action-item email.
+ * Formats a count with the correct singular or plural noun.
  *
- * @param input The team, date, and action items to render.
+ * @param count The item count.
+ * @param singular The singular noun.
+ * @param plural The plural noun.
+ * @returns The formatted count label.
+ */
+function formatCountLabel(
+  count: number,
+  singular: string,
+  plural: string,
+): string {
+  return `${count} ${count === 1 ? singular : plural}`;
+}
+
+/**
+ * Returns a URL only when it uses a safe web protocol.
+ *
+ * @param value The raw URL from the sheet.
+ * @returns The normalized URL, or null when it is missing or unsafe.
+ */
+function getSafeHttpUrl(value: string): string | null {
+  if (!value) {
+    return null;
+  }
+
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" || url.protocol === "https:"
+      ? url.toString()
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Builds the subject, in-app title, and email introduction for the current mix
+ * of action items and pending jobs.
+ *
+ * @param actionCount Number of action items in the digest.
+ * @param jobCount Number of pending job requests in the digest.
+ * @param teamLabel The concise team label.
+ * @param dateLabel The human-readable digest date.
+ * @returns The subject, title, and introduction copy.
+ */
+function getDigestCopy(
+  actionCount: number,
+  jobCount: number,
+  teamLabel: string,
+  dateLabel: string,
+): DigestCopy {
+  const actionLabel = formatCountLabel(
+    actionCount,
+    "action item",
+    "action items",
+  );
+  const jobLabel = formatCountLabel(
+    jobCount,
+    "job pending testing",
+    "jobs pending testing",
+  );
+
+  if (actionCount > 0 && jobCount > 0) {
+    return {
+      subject: `${teamLabel}: ${actionLabel} and ${jobLabel} need your attention — ${dateLabel}`,
+      title: `You have ${actionLabel} and ${jobLabel} for ${teamLabel}. Please review them in the dashboard and the server jobs sheet.`,
+      intro: `You have ${actionLabel} requiring your attention and ${jobLabel} for your team. Please review them as soon as possible.`,
+    };
+  }
+
+  if (jobCount > 0) {
+    const pronoun = jobCount === 1 ? "it" : "them";
+
+    return {
+      subject: `${teamLabel}: ${jobLabel} — ${dateLabel}`,
+      title: `You have ${jobLabel} for ${teamLabel}. Please review ${pronoun} in the server jobs sheet.`,
+      intro: `You have ${jobLabel} for your team. Please review ${pronoun} as soon as possible.`,
+    };
+  }
+
+  const pronoun = actionCount === 1 ? "it" : "them";
+  const attentionVerb = actionCount === 1 ? "needs" : "need";
+
+  return {
+    subject: `${teamLabel}: ${actionLabel} ${attentionVerb} your attention — ${dateLabel}`,
+    title: `You have ${actionLabel} requiring your attention for ${teamLabel}. Please review and address ${pronoun} in the dashboard.`,
+    intro: `You have ${actionLabel} requiring your attention. Please review and address ${pronoun} in the dashboard as soon as possible.`,
+  };
+}
+
+/**
+ * Builds a concise weekly digest email covering action items and pending jobs.
+ *
+ * @param input The team, date, action items, and jobs to render.
  * @returns The rendered notification message.
  */
 export function buildWeeklyActionItemsDigest(
   input: WeeklyDigestInput,
 ): NotificationMessage {
-  const { teamName, appBaseUrl, items } = input;
+  const { teamName, appBaseUrl, items, jobs, jobRequestSheetUrl } = input;
   const teamShortLabel = getTeamLabel(teamName);
   const teamLabel = `${teamShortLabel} Team`;
   const dateLabel = formatDateLabel(input.dateKey);
-  const countLabel = `${items.length} action item${items.length === 1 ? "" : "s"}`;
-  const addressPronoun = items.length === 1 ? "it" : "them";
-  const attentionMessage = `You have ${countLabel} requiring your attention. Please review and address ${items.length === 1 ? "it" : "them"} in the dashboard as soon as possible.`;
+  const { subject, title, intro } = getDigestCopy(
+    items.length,
+    jobs.length,
+    teamLabel,
+    dateLabel,
+  );
   const dashboardLink = `${appBaseUrl}${ACTION_ITEMS_DEEP_LINK_PATH}`;
-
-  const textLines = [`Hi ${teamShortLabel} leads,`, "", attentionMessage, ""];
 
   const sortedItems = [...items].sort(
     (left, right) => priorityRank(left.priority) - priorityRank(right.priority),
   );
 
-  sortedItems.forEach((item) => {
-    const reminderLabel = getReminderExplanation(item.notificationCount);
+  const textLines = [`Hi ${teamShortLabel} leads,`, "", intro, ""];
+
+  if (sortedItems.length > 0) {
+    if (jobs.length > 0) {
+      textLines.push("Action items:");
+    }
+
+    sortedItems.forEach((item) => {
+      const reminderLabel = getReminderExplanation(item.notificationCount);
+      textLines.push(
+        `- [${item.priority.toUpperCase()}] ${item.message}${reminderLabel ? ` (${reminderLabel})` : ""}`,
+      );
+    });
+
+    textLines.push("");
+  }
+
+  if (jobs.length > 0) {
+    textLines.push("Jobs pending testing:");
+
+    for (const job of jobs) {
+      const safePrUrl = getSafeHttpUrl(job.prUrl);
+      const safeDocUrl = getSafeHttpUrl(job.docUrl);
+      const details = [
+        job.requestType,
+        job.status ? `Status: ${job.status}` : "",
+        safePrUrl ? `PR: ${safePrUrl}` : "",
+        safeDocUrl ? `Instructions: ${safeDocUrl}` : "",
+      ].filter(Boolean);
+
+      textLines.push(
+        `- ${job.jobNames.join(", ")}${details.length > 0 ? ` — ${details.join(" | ")}` : ""}`,
+      );
+    }
+
     textLines.push(
-      `- [${item.priority.toUpperCase()}] ${item.message}${reminderLabel ? ` (${reminderLabel})` : ""}`,
+      "",
+      `Track job requests for your team here: ${jobRequestSheetUrl}`,
+      "",
     );
-  });
+  }
+
+  if (sortedItems.length > 0) {
+    textLines.push(
+      `Review all action items in the dashboard for a more detailed view: ${dashboardLink}`,
+      "",
+    );
+  }
 
   textLines.push(
-    "",
-    `Review all action items in the dashboard for a more detailed view: ${dashboardLink}`,
-    "",
-    "Please do not reply to this email. Use the dashboard.",
+    jobs.length > 0 && sortedItems.length === 0
+      ? "Please do not reply to this email. Use the server jobs sheet."
+      : "Please do not reply to this email. Use the dashboard.",
     "",
     "Thanks,",
     "Hardik",
@@ -135,19 +287,60 @@ export function buildWeeklyActionItemsDigest(
     )
     .join("");
 
+  const htmlJobs = jobs
+    .map((job) => {
+      const safePrUrl = getSafeHttpUrl(job.prUrl);
+      const safeDocUrl = getSafeHttpUrl(job.docUrl);
+      const details = [
+        job.requestType ? escapeHtml(job.requestType) : "",
+        job.status
+          ? `<span style="color:#64748b;">Status: ${escapeHtml(job.status)}</span>`
+          : "",
+        safePrUrl ? `<a href="${escapeHtml(safePrUrl)}">PR</a>` : "",
+        safeDocUrl
+          ? `<a href="${escapeHtml(safeDocUrl)}">Instructions</a>`
+          : "",
+      ].filter(Boolean);
+
+      return `
+        <li style="margin:0 0 10px;">
+          <strong>${escapeHtml(job.jobNames.join(", "))}</strong>${details.length > 0 ? ` — ${details.join(" · ")}` : ""}
+        </li>`;
+    })
+    .join("");
+
+  const actionItemsSection =
+    sortedItems.length > 0
+      ? `
+  <h3 style="font-size:15px;margin:18px 0 8px;">Action items</h3>
+  <ul style="padding-left:22px;">${htmlItems}</ul>`
+      : "";
+
+  const jobsSection =
+    jobs.length > 0
+      ? `
+  <h3 style="font-size:15px;margin:18px 0 8px;">Jobs pending testing</h3>
+  <ul style="padding-left:22px;">${htmlJobs}</ul>
+  <p><a href="${escapeHtml(jobRequestSheetUrl)}">Track job requests for your team in the server jobs sheet.</a></p>`
+      : "";
+
+  const dashboardLinkSection =
+    sortedItems.length > 0
+      ? `
+  <p><a href="${dashboardLink}">Review all action items in the dashboard for a more detailed view.</a></p>`
+      : "";
+
   const bodyHtml = `
 <div style="font-family:Arial,Helvetica,sans-serif;color:#111827;font-size:14px;line-height:1.5;">
   <p>Hi ${escapeHtml(teamShortLabel)} Leads,</p>
-  <p>${attentionMessage}</p>
-  <ul style="padding-left:22px;">${htmlItems}</ul>
-  <p><a href="${dashboardLink}">Review all action items in the dashboard for a more detailed view.</a></p>
+  <p>${escapeHtml(intro)}</p>${actionItemsSection}${jobsSection}${dashboardLinkSection}
   <p style="color:#64748b;font-size:12px;">Please do not reply to this email.</p>
   <p>Thanks,<br>Hardik</p>
 </div>`;
 
   return {
-    subject: `${teamLabel}: ${countLabel} need your attention — ${dateLabel}`,
-    title: `You have ${countLabel} requiring your attention for ${teamLabel}. Please review and address ${addressPronoun} in the dashboard.`,
+    subject,
+    title,
     bodyText: textLines.join("\n"),
     bodyHtml,
     deepLinkPath: ACTION_ITEMS_DEEP_LINK_PATH,
