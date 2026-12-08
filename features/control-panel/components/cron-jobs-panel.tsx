@@ -39,6 +39,10 @@ export function CronJobsPanel() {
   const [copied, setCopied] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [forceResend, setForceResend] = useState(false);
+
+  const selectedJob = jobs.find((job) => job.key === selectedJobKey);
+  const supportsForce = selectedJob?.supportsForce === true;
 
   useEffect(() => {
     let cancelled = false;
@@ -100,6 +104,7 @@ export function CronJobsPanel() {
         },
         body: JSON.stringify({
           jobKey: selectedJobKey,
+          force: supportsForce ? forceResend : false,
         }),
       });
 
@@ -114,6 +119,7 @@ export function CronJobsPanel() {
 
       setSelectedRun(data.run);
       setSuccessMessage(`${data.run.jobName} completed successfully.`);
+      setForceResend(false);
     } catch (error) {
       setErrorMessage(
         error instanceof Error ? error.message : "Failed to run cron job.",
@@ -162,7 +168,13 @@ export function CronJobsPanel() {
             <p className="mb-2 text-sm font-medium text-slate-700">
               Select job
             </p>
-            <Select value={selectedJobKey} onValueChange={setSelectedJobKey}>
+            <Select
+              value={selectedJobKey}
+              onValueChange={(value) => {
+                setSelectedJobKey(value);
+                setForceResend(false);
+              }}
+            >
               <SelectTrigger className="w-full bg-white">
                 <SelectValue placeholder="Select a cron job" />
               </SelectTrigger>
@@ -188,8 +200,28 @@ export function CronJobsPanel() {
 
         {selectedJobKey && (
           <p className="mt-3 text-sm text-slate-600">
-            {jobs.find((job) => job.key === selectedJobKey)?.description}
+            {selectedJob?.description}
           </p>
+        )}
+
+        {supportsForce && (
+          <label className="mt-3 flex cursor-pointer items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+            <input
+              type="checkbox"
+              className="mt-0.5 h-4 w-4 accent-amber-600"
+              checked={forceResend}
+              onChange={(event) => setForceResend(event.target.checked)}
+              disabled={runningJobKey !== null}
+            />
+            <span>
+              <span className="font-medium">Force resend</span>
+              <span className="block text-xs text-amber-800">
+                Ignore this week&apos;s delivery record and send every channel
+                again. Use this to re-test after an earlier run was skipped as
+                already delivered.
+              </span>
+            </span>
+          </label>
         )}
       </div>
 

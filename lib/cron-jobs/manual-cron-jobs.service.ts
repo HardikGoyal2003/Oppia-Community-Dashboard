@@ -66,7 +66,8 @@ const CRON_JOBS: CronJobDefinition[] = [
     key: "send_action_item_digest",
     name: "Send Action Items Digest",
     description:
-      "Sync action items and send the weekly digest of current items to each team's leads.",
+      "Sync action items, read server job requests that have been waiting too long for each team from the shared sheet, and send the weekly digest to each team's leads.",
+    supportsForce: true,
   },
 ];
 
@@ -83,9 +84,14 @@ export function listAvailableCronJobs(): CronJobDefinition[] {
  * Runs a supported cron job and returns a human-readable summary.
  *
  * @param jobKey The cron job key to execute.
+ * @param options Optional run options; `force` bypasses idempotency for jobs
+ * that support it.
  * @returns The executed job result.
  */
-export async function runCronJob(jobKey: string): Promise<CronJobRunResult> {
+export async function runCronJob(
+  jobKey: string,
+  options: { force?: boolean } = {},
+): Promise<CronJobRunResult> {
   const job = CRON_JOBS.find((item) => item.key === jobKey);
 
   if (!job) {
@@ -93,6 +99,7 @@ export async function runCronJob(jobKey: string): Promise<CronJobRunResult> {
   }
 
   const startedAt = new Date();
+  const force = job.supportsForce ? Boolean(options.force) : false;
 
   switch (job.key) {
     case "capture_daily_team_metrics": {
@@ -245,7 +252,7 @@ export async function runCronJob(jobKey: string): Promise<CronJobRunResult> {
       };
     }
     case "send_action_item_digest": {
-      const result = await sendWeeklyActionItemDigest();
+      const result = await sendWeeklyActionItemDigest({ force });
       const finishedAt = new Date();
 
       return {
@@ -254,13 +261,17 @@ export async function runCronJob(jobKey: string): Promise<CronJobRunResult> {
         jobName: job.name,
         startedAt,
         summary: [
-          "Cron job completed.",
+          force ? "Cron job completed (forced resend)." : "Cron job completed.",
           `Digest period (week starting): ${result.periodKey}.`,
-          `Teams with active items: ${result.teamsConsidered}.`,
+          `Teams with active items or jobs: ${result.teamsConsidered}.`,
           `Teams notified: ${result.teamsNotified}.`,
+          `Pending job requests: ${result.jobRequests.pendingCount} open, ${result.jobRequests.overdueCount} overdue and included (${result.jobRequests.unmatchedTeamCount} without a matching team).`,
+          ...(result.jobRequests.error
+            ? [`Job request sheet error: ${result.jobRequests.error}`]
+            : []),
           ...result.teams.map(
             (team) =>
-              `${team.teamKey}: ${team.itemCount} item(s), ${team.recipientCount} recipient(s) — ${team.channelOutcomes
+              `${team.teamKey}: ${team.itemCount} action item(s), ${team.jobRequestCount} job(s), ${team.recipientCount} recipient(s) — ${team.channelOutcomes
                 .map(
                   (outcome) =>
                     `${outcome.channel}: ${outcome.status} (${outcome.detail})`,
@@ -269,7 +280,7 @@ export async function runCronJob(jobKey: string): Promise<CronJobRunResult> {
           ),
           ...(result.skippedTeamKeys.length > 0
             ? [
-                `Skipped (no active items or no leads): ${result.skippedTeamKeys.join(", ")}.`,
+                `Skipped (no active items or jobs, or no leads): ${result.skippedTeamKeys.join(", ")}.`,
               ]
             : []),
         ].join("\n"),

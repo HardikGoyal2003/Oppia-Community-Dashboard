@@ -191,7 +191,7 @@ Fields:
 - `periodKey: string` **(IST week-start date key for weekly digests)**
 - `actionItemIds?: string[]` **(exact action-item document ids included in the delivery; defaults to an empty array when absent)**
 - `recipientUids: string[]`
-- `itemCount: number`
+- `itemCount: number` **(action items plus team job requests included in the digest)**
 - `status: "SENT" | "SKIPPED" | "FAILED"`
 - `error: string | null`
 - `recordedAt: Timestamp`

@@ -7,6 +7,7 @@ import {
 } from "@/lib/cron-jobs/manual-cron-jobs.service";
 
 type CronJobRunRequestBody = {
+  force?: boolean;
   jobKey?: string;
 };
 
@@ -51,7 +52,7 @@ export async function POST(req: Request) {
   }
 
   try {
-    const run = await runCronJob(jobKey);
+    const run = await runCronJob(jobKey, { force: body.force === true });
     return NextResponse.json({ run });
   } catch (error) {
     return NextResponse.json(

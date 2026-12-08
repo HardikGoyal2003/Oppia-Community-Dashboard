@@ -3,6 +3,8 @@
 import { useEffect, useRef } from "react";
 import { ListChecks, Loader2, RefreshCw, Sparkles } from "lucide-react";
 import type { ActionItem } from "@/features/dashboard/shared/action-items/action-items.types";
+import { JobRequestSheetLink } from "@/features/dashboard/shared/action-items/components/job-request-sheet-link";
+import { JOB_REQUEST_ACTION_ITEM_RULE_KEY } from "@/lib/config/job-request-sheet.constants";
 import { getTeamLeadActionMessage } from "../overview.utils";
 
 type NextActionsProps = {
@@ -148,6 +150,9 @@ export function NextActions({
                             { day: "numeric", month: "short", year: "numeric" },
                           )}
                         </span>
+                        {item.ruleKey === JOB_REQUEST_ACTION_ITEM_RULE_KEY && (
+                          <JobRequestSheetLink />
+                        )}
                       </div>
                     </div>
                   </div>

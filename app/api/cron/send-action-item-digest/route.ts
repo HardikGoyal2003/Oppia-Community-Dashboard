@@ -14,8 +14,9 @@ function isAuthorizedCronRequest(req: Request): boolean {
 }
 
 /**
- * Sends the weekly action-items digest to team leads. Idempotent per week;
- * pass `?force=true` (still requiring CRON_SECRET) to re-send intentionally.
+ * Sends the weekly digest of action items and team job requests to team leads.
+ * Idempotent per week; pass `?force=true` (still requiring CRON_SECRET) to
+ * re-send intentionally.
  */
 export async function GET(req: Request) {
   if (!isAuthorizedCronRequest(req)) {

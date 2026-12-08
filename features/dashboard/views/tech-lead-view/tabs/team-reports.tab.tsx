@@ -9,6 +9,8 @@ import { PlatformUnansweredIssuesChart } from "@/features/dashboard/shared/team-
 import { useActionItems } from "@/features/dashboard/shared/action-items/hooks/use-action-items.hook";
 import { getActiveActionItemsForTeam } from "@/features/dashboard/shared/action-items/action-items.utils";
 import type { ActionItem } from "@/features/dashboard/shared/action-items/action-items.types";
+import { JobRequestSheetLink } from "@/features/dashboard/shared/action-items/components/job-request-sheet-link";
+import { JOB_REQUEST_ACTION_ITEM_RULE_KEY } from "@/lib/config/job-request-sheet.constants";
 
 type TeamLead = {
   role: "TEAM_LEAD" | "LEAD_TRAINEE";
@@ -147,6 +149,9 @@ function TeamActionItemsPanel({
                 <p className="text-xs leading-5 text-slate-500">
                   {item.reason}
                 </p>
+                {item.ruleKey === JOB_REQUEST_ACTION_ITEM_RULE_KEY && (
+                  <JobRequestSheetLink />
+                )}
               </div>
             </div>
           ))

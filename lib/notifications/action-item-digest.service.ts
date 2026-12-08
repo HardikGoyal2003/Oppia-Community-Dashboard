@@ -9,19 +9,27 @@ import {
 import { getUsersByTeam } from "@/db/users/users.db";
 import { getAppBaseUrl } from "@/lib/config/server";
 import { resolveTeamLeadEmail } from "@/lib/config/lead-emails";
+import {
+  buildJobRequestSheetUrl,
+  JOB_REQUEST_SHEET_SOURCE,
+} from "@/lib/config/job-request-sheet.constants";
 import { syncActionItems } from "@/lib/action-items/action-items.service";
 import type {
   ActionItemModel,
   ActionItemSyncSummary,
 } from "@/lib/domain/action-items.types";
+import type { ServerJobRequest } from "@/lib/domain/job-requests.types";
 import type {
   NotificationChannelKey,
   NotificationDeliveryStatus,
 } from "@/lib/domain/notifications.types";
+import { TEAM_DEFINITIONS_BY_KEY } from "@/lib/domain/team-definitions";
+import { getPendingJobRequestsByTeam } from "@/lib/job-requests/job-request-sheet.service";
 import { NOTIFICATION_CHANNELS } from "@/lib/notifications/channels";
 import {
   buildWeeklyActionItemsDigest,
   type WeeklyDigestItem,
+  type WeeklyDigestJob,
 } from "@/lib/notifications/templates/action-items-weekly-digest.template";
 import { getIstDateKey, getIstWeekStartDateKey } from "@/lib/utils/date.utils";
 
@@ -34,10 +42,19 @@ type DigestChannelOutcome = {
   detail: string;
 };
 
+/** Outcome of reading pending job requests for this digest run. */
+type DigestJobRequestSummary = {
+  pendingCount: number;
+  unmatchedTeamCount: number;
+  overdueCount: number;
+  error: string | null;
+};
+
 type DigestTeamOutcome = {
   teamKey: string;
   teamName: string;
   itemCount: number;
+  jobRequestCount: number;
   recipientCount: number;
   /** Recipients without a usable email address (in-app still reached them). */
   recipientsWithoutEmail: number;
@@ -48,6 +65,7 @@ type ActionItemDigestSummary = {
   force: boolean;
   periodKey: string;
   synced: ActionItemSyncSummary;
+  jobRequests: DigestJobRequestSummary;
   teamsConsidered: number;
   teamsNotified: number;
   skippedTeamKeys: string[];
@@ -119,6 +137,44 @@ function groupActiveItemsByTeam(
 }
 
 /**
+ * Loads pending job requests from the tracking sheet. A sheet failure is
+ * reported in the summary instead of blocking the action-item digest.
+ *
+ * @returns The jobs grouped by team and a diagnostic summary.
+ */
+async function loadPendingJobRequests(): Promise<{
+  jobsByTeam: Map<string, ServerJobRequest[]>;
+  summary: DigestJobRequestSummary;
+}> {
+  try {
+    const result = await getPendingJobRequestsByTeam();
+
+    return {
+      jobsByTeam: result.jobsByTeam,
+      summary: {
+        pendingCount: result.pendingCount,
+        unmatchedTeamCount: result.unmatchedTeamCount,
+        overdueCount: result.overdueCount,
+        error: null,
+      },
+    };
+  } catch (error) {
+    return {
+      jobsByTeam: new Map(),
+      summary: {
+        pendingCount: 0,
+        unmatchedTeamCount: 0,
+        overdueCount: 0,
+        error:
+          error instanceof Error
+            ? error.message
+            : "Failed to read the job request sheet.",
+      },
+    };
+  }
+}
+
+/**
  * Syncs action items and sends the weekly digest to each team's leads through
  * every registered channel. Delivery is idempotent per (week, team, channel)
  * unless `force` is set, so overlapping cron/manual runs never double-send.
@@ -133,7 +189,10 @@ export async function sendWeeklyActionItemDigest(
   const startedAt = new Date();
   const periodKey = getIstWeekStartDateKey(startedAt);
 
-  const synced = await syncActionItems();
+  const [synced, jobRequests] = await Promise.all([
+    syncActionItems(),
+    loadPendingJobRequests(),
+  ]);
   const base: Omit<
     ActionItemDigestSummary,
     "teamsConsidered" | "teamsNotified" | "skippedTeamKeys" | "teams"
@@ -141,28 +200,40 @@ export async function sendWeeklyActionItemDigest(
     force,
     periodKey,
     synced,
+    jobRequests: jobRequests.summary,
     startedAt: startedAt.toISOString(),
     finishedAt: startedAt.toISOString(),
   };
 
   const items = await getActionItems();
   const groupedItems = groupActiveItemsByTeam(items);
+  const teamKeys = new Set([
+    ...groupedItems.keys(),
+    ...jobRequests.jobsByTeam.keys(),
+  ]);
   const recipientsByTeam = new Map(
     await Promise.all(
-      Array.from(groupedItems.keys()).map(
+      Array.from(teamKeys).map(
         async (teamKey) =>
           [teamKey, await getDigestRecipientsForTeam(teamKey)] as const,
       ),
     ),
   );
   const appBaseUrl = getAppBaseUrl();
+  const jobRequestSheetUrl = buildJobRequestSheetUrl(JOB_REQUEST_SHEET_SOURCE);
   const teams: DigestTeamOutcome[] = [];
   const skippedTeamKeys: string[] = [];
   let teamsNotified = 0;
 
-  for (const [teamKey, teamItems] of groupedItems) {
+  for (const teamKey of teamKeys) {
+    const teamItems = groupedItems.get(teamKey) ?? [];
+    const teamJobs = jobRequests.jobsByTeam.get(teamKey) ?? [];
     const recipients = recipientsByTeam.get(teamKey) ?? [];
     const teamEmail = resolveTeamLeadEmail(teamKey);
+    const teamName =
+      teamItems[0]?.teamName ??
+      TEAM_DEFINITIONS_BY_KEY[teamKey]?.teamName ??
+      teamKey;
     const emailRecipients = teamEmail
       ? recipients.length > 0
         ? recipients
@@ -170,7 +241,7 @@ export async function sendWeeklyActionItemDigest(
             {
               uid: `team-email:${teamKey}`,
               email: teamEmail,
-              fullName: teamItems[0].teamName,
+              fullName: teamName,
             },
           ]
       : recipients;
@@ -180,7 +251,6 @@ export async function sendWeeklyActionItemDigest(
       continue;
     }
 
-    const teamName = teamItems[0].teamName;
     const digestItems: WeeklyDigestItem[] = teamItems.map((item) => ({
       id: item.id,
       message: item.message,
@@ -189,12 +259,22 @@ export async function sendWeeklyActionItemDigest(
       detectedAt: item.detectedAt,
       notificationCount: item.notificationCount,
     }));
+    const digestJobs: WeeklyDigestJob[] = teamJobs.map((job) => ({
+      submitter: job.submitter,
+      waitingDays: job.waitingDays,
+      isOverdue: job.isOverdue,
+      prUrl: job.prUrl,
+      docUrl: job.docUrl,
+    }));
+    const digestItemCount = digestItems.length + digestJobs.length;
 
     const message = buildWeeklyActionItemsDigest({
       teamName,
       dateKey: getIstDateKey(startedAt),
       appBaseUrl,
       items: digestItems,
+      jobs: digestJobs,
+      jobRequestSheetUrl,
     });
 
     const channelOutcomes: DigestChannelOutcome[] = [];
@@ -228,7 +308,7 @@ export async function sendWeeklyActionItemDigest(
           periodKey,
           actionItemIds: teamItems.map((item) => item.id),
           recipientUids: [],
-          itemCount: teamItems.length,
+          itemCount: digestItemCount,
           status: "SKIPPED",
           error: "Channel is not configured or is disabled.",
           recordedAt: new Date(),
@@ -260,7 +340,7 @@ export async function sendWeeklyActionItemDigest(
           periodKey,
           actionItemIds: teamItems.map((item) => item.id),
           recipientUids: result.deliveredTo,
-          itemCount: teamItems.length,
+          itemCount: digestItemCount,
           status,
           error: failureSummary,
           recordedAt: new Date(),
@@ -290,7 +370,7 @@ export async function sendWeeklyActionItemDigest(
           periodKey,
           actionItemIds: teamItems.map((item) => item.id),
           recipientUids: [],
-          itemCount: teamItems.length,
+          itemCount: digestItemCount,
           status: "FAILED",
           error: errorDetail,
           recordedAt: new Date(),
@@ -305,7 +385,10 @@ export async function sendWeeklyActionItemDigest(
     }
 
     if (anyDelivered) {
-      await markActionItemsNotified(teamItems, new Date());
+      if (teamItems.length > 0) {
+        await markActionItemsNotified(teamItems, new Date());
+      }
+
       teamsNotified += 1;
     }
 
@@ -313,6 +396,7 @@ export async function sendWeeklyActionItemDigest(
       teamKey,
       teamName,
       itemCount: teamItems.length,
+      jobRequestCount: teamJobs.length,
       recipientCount: Math.max(recipients.length, teamEmail ? 1 : 0),
       recipientsWithoutEmail: recipients.filter((recipient) => !recipient.email)
         .length,
@@ -322,7 +406,7 @@ export async function sendWeeklyActionItemDigest(
 
   return {
     ...base,
-    teamsConsidered: groupedItems.size,
+    teamsConsidered: teamKeys.size,
     teamsNotified,
     skippedTeamKeys,
     teams,
