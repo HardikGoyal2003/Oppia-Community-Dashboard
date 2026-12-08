@@ -127,10 +127,10 @@ function getNextSteps(
     });
   }
 
-  if (teamLeadCount > 3) {
+  if (teamLeadCount > 4) {
     nextSteps.push({
       ruleKey: "max-team-leads",
-      message: `Reduce team leads in this team. There are ${teamLeadCount} team leads, but the ideal is at most 3.`,
+      message: `Reduce team leads in this team. There are ${teamLeadCount} team leads, but the ideal is at most 4.`,
       priority: "medium",
       reason:
         "Too many team leads can create unclear ownership and blur accountability.",
