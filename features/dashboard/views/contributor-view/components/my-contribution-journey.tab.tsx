@@ -20,6 +20,7 @@ import MyContributionJourneyBeforeYouStart from "./my-contribution-journey-befor
 import JourneyManualCompletionDialog from "./journey-manual-completion-dialog";
 import JourneyVerificationCard from "./journey-verification-card";
 import JourneyVerificationDialog from "./journey-verification-dialog";
+import MyContributionJourneyIssueFinder from "./my-contribution-journey-issue-finder";
 import MyContributionJourneyProgressHero from "./my-contribution-journey-progress-hero";
 
 type ContributorJourneyItemSnapshot = ContributorJourneyChecklistItem & {
@@ -898,6 +899,43 @@ export default function MyContributionJourneyTab({
                                               title="Verify Your Second Merged PR"
                                             />
                                           )}
+
+                                        {task.id ===
+                                          "phase-3-making-your-first-contribution" &&
+                                          item.id === "shortlist_first_issue" &&
+                                          (() => {
+                                            const previousRequiredOrVerifiedItem =
+                                              task.items
+                                                .slice(0, itemIndex)
+                                                .filter(
+                                                  (previousItem) =>
+                                                    isRequiredChecklistItem(
+                                                      previousItem,
+                                                    ) ||
+                                                    isVerificationItem(
+                                                      previousItem,
+                                                    ),
+                                                )
+                                                .at(-1);
+                                            const blockingActivityItem =
+                                              previousRequiredOrVerifiedItem &&
+                                              !previousRequiredOrVerifiedItem.completed
+                                                ? previousRequiredOrVerifiedItem
+                                                : undefined;
+                                            const isActivityPanelLocked =
+                                              blockingActivityItem !==
+                                              undefined;
+
+                                            return (
+                                              <MyContributionJourneyIssueFinder
+                                                blockingLabel={
+                                                  blockingActivityItem?.label
+                                                }
+                                                isLocked={isActivityPanelLocked}
+                                                platform={platform}
+                                              />
+                                            );
+                                          })()}
                                       </div>
                                     </ItemWrapper>
                                   </div>
