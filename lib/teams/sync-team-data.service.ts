@@ -1,20 +1,13 @@
 import { getUsersByRoles, type UserRecord } from "@/db/users/users.db";
 import { getTeamById, upsertTeam } from "@/db/teams/teams.db";
-import { GITHUB_REPOS } from "@/lib/config/github.constants";
-import {
-  TEAM_DEFINITIONS,
-  TEAM_DEFINITIONS_BY_LINKED_PROJECT,
-} from "@/lib/domain/team-definitions";
+import { TEAM_DEFINITIONS } from "@/lib/domain/team-definitions";
 import type {
   TeamLead,
   TeamLeadRole,
   TeamMember,
 } from "@/lib/domain/teams.types";
-import { fetchGoodFirstIssues } from "@/lib/github/github-gfis.fetcher";
 
 type TeamDataSyncSummary = {
-  skippedIssuesCount: number;
-  totalIssuesCount: number;
   updatedTeamsCount: number;
 };
 
@@ -72,43 +65,19 @@ function buildMembersByTeamId(users: UserRecord[]): Map<string, TeamMember[]> {
 }
 
 /**
- * Refreshes each team's GFI count, leads, members, and metadata from GitHub
- * and the users collection, then stores the result in the teams collection.
+ * Refreshes each team's leads, members, and metadata from the users collection,
+ * then stores the result in the teams collection.
  *
  * @returns A summary of the sync outcome.
  */
 export async function syncTeamData(): Promise<TeamDataSyncSummary> {
-  const [webIssues, androidIssues, users] = await Promise.all([
-    fetchGoodFirstIssues(GITHUB_REPOS.WEB),
-    fetchGoodFirstIssues(GITHUB_REPOS.ANDROID),
-    getUsersByRoles(["TEAM_LEAD", "LEAD_TRAINEE", "TEAM_MEMBER"]),
+  const users = await getUsersByRoles([
+    "TEAM_LEAD",
+    "LEAD_TRAINEE",
+    "TEAM_MEMBER",
   ]);
   const leadsByTeamId = buildLeadsByTeamId(users);
   const membersByTeamId = buildMembersByTeamId(users);
-  const issues = [...webIssues, ...androidIssues];
-  const gfiCountByTeam = new Map<string, number>(
-    TEAM_DEFINITIONS.map((team) => [team.teamId, 0]),
-  );
-  let skippedIssuesCount = 0;
-
-  for (const issue of issues) {
-    const team = TEAM_DEFINITIONS_BY_LINKED_PROJECT[issue.linkedProject];
-
-    if (!team) {
-      skippedIssuesCount += 1;
-      continue;
-    }
-
-    const currentCount = gfiCountByTeam.get(team.teamId);
-
-    if (currentCount === undefined) {
-      skippedIssuesCount += 1;
-      continue;
-    }
-
-    gfiCountByTeam.set(team.teamId, currentCount + 1);
-  }
-
   const lastUpdated = new Date();
 
   await Promise.all(
@@ -116,7 +85,6 @@ export async function syncTeamData(): Promise<TeamDataSyncSummary> {
       const existingTeam = await getTeamById(team.teamId);
 
       await upsertTeam(team.teamId, {
-        gfiCount: gfiCountByTeam.get(team.teamId) ?? 0,
         lastUpdated,
         leads: leadsByTeamId.get(team.teamId) ?? existingTeam?.leads ?? [],
         members:
@@ -128,8 +96,6 @@ export async function syncTeamData(): Promise<TeamDataSyncSummary> {
   );
 
   return {
-    skippedIssuesCount,
-    totalIssuesCount: issues.length,
     updatedTeamsCount: TEAM_DEFINITIONS.length,
   };
 }

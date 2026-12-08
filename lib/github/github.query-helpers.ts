@@ -2,7 +2,6 @@ import { parseTimestampMs } from "@/lib/utils/date.utils";
 import { GitHubGraphQLError, requestGitHubGraphQL } from "./github.request";
 import type {
   GitHubDiscussionNode,
-  GitHubGoodFirstIssueNode,
   GitHubIssueNode,
   GitHubRepoTarget,
   GitHubUser,
@@ -11,7 +10,6 @@ import {
   expectRecord,
   parseArray,
   parseGitHubDiscussionNode,
-  parseGitHubGoodFirstIssueNode,
   parseGitHubIssueNode,
   parseOrgAndRepoAccess,
   parsePageInfo,
@@ -30,11 +28,6 @@ type GitHubDiscussionsPage = {
   pageInfo: { hasNextPage: boolean; endCursor: string | null };
 };
 
-type GitHubSearchPage = {
-  nodes: GitHubGoodFirstIssueNode[];
-  pageInfo: { hasNextPage: boolean; endCursor: string | null };
-};
-
 type IssuesResponse = {
   repository: {
     issues: GitHubIssuesPage;
@@ -45,10 +38,6 @@ type DiscussionsResponse = {
   repository: {
     discussions: GitHubDiscussionsPage;
   };
-};
-
-type GoodFirstIssuesSearchResponse = {
-  search: GitHubSearchPage;
 };
 
 type CollaboratorEdge = {
@@ -137,33 +126,6 @@ function parseDiscussionsResponse(
           `${context}.repository.discussions.pageInfo`,
         ),
       },
-    },
-  };
-}
-
-/**
- * Validates the good-first-issues search response, including every node and
- * the pagination metadata.
- *
- * @param value The parsed good-first-issues response payload.
- * @param context A description of where the value came from.
- * @returns The validated good-first-issues response.
- */
-function parseGoodFirstIssuesResponse(
-  value: JsonValue,
-  context: string,
-): GoodFirstIssuesSearchResponse {
-  const record = expectRecord(value, context);
-  const search = expectRecord(record.search, `${context}.search`);
-
-  return {
-    search: {
-      nodes: parseArray(
-        search.nodes,
-        `${context}.search.nodes`,
-        parseGitHubGoodFirstIssueNode,
-      ),
-      pageInfo: parsePageInfo(search.pageInfo, `${context}.search.pageInfo`),
     },
   };
 }
@@ -379,74 +341,6 @@ export async function fetchRecentDiscussionNodes(
   }
 
   return discussions;
-}
-
-/**
- * Fetches all open, unassigned good-first-issue nodes for a repository.
- *
- * @param target The repository to inspect.
- * @returns The raw matching GFI issue nodes.
- */
-export async function fetchGoodFirstIssueNodes(
-  target: GitHubRepoTarget,
-): Promise<GitHubGoodFirstIssueNode[]> {
-  const query = `
-    query($searchQuery: String!, $cursor: String) {
-      search(query: $searchQuery, type: ISSUE, first: 100, after: $cursor) {
-        nodes {
-          ... on Issue {
-            number
-            title
-            url
-            labels(first: 20) {
-              nodes {
-                name
-              }
-            }
-            projectsV2(first: 5) {
-              nodes {
-                title
-              }
-            }
-          }
-        }
-        pageInfo {
-          hasNextPage
-          endCursor
-        }
-      }
-    }
-  `;
-
-  const searchQuery = `repo:${target.owner}/${target.repo} is:issue is:open no:assignee label:"good first issue"`;
-  const issues: GitHubGoodFirstIssueNode[] = [];
-  let cursor: string | null = null;
-  let hasNextPage = true;
-
-  while (hasNextPage) {
-    const data: GoodFirstIssuesSearchResponse =
-      await requestGitHubGraphQL<GoodFirstIssuesSearchResponse>(
-        query,
-        parseGoodFirstIssuesResponse,
-        {
-          cursor,
-          searchQuery,
-        },
-      );
-
-    const pageInfo = data.search.pageInfo;
-    assertCursorAdvanced(
-      pageInfo,
-      cursor,
-      "GitHub good-first-issue pagination",
-    );
-
-    issues.push(...data.search.nodes);
-    hasNextPage = pageInfo.hasNextPage;
-    cursor = pageInfo.endCursor;
-  }
-
-  return issues;
 }
 
 /**

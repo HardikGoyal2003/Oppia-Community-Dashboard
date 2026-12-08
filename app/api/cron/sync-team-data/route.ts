@@ -27,9 +27,7 @@ export async function GET(req: Request) {
     return NextResponse.json(
       {
         error:
-          error instanceof Error
-            ? error.message
-            : "Failed to sync team GFI counts.",
+          error instanceof Error ? error.message : "Failed to sync team data.",
       },
       { status: 500 },
     );

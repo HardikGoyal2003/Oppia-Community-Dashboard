@@ -6,7 +6,6 @@ export type TeamLead = {
 
 export type TeamReport = {
   id: string;
-  gfiCount: number;
   lastUpdated: string | Date;
   leads: TeamLead[];
   metrics: Array<{

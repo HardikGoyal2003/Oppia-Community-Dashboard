@@ -11,18 +11,19 @@ const HOW_TO_CHOOSE_STEPS = [
   "If anything feels unclear, ask a focused question in the issue thread instead of making assumptions.",
   "Once you have a rough idea of the issue, read the full discussion thread to understand what has already been tried and whether there are hints that can help you get started.",
   "Start the dev server with `python -m scripts.start` and try to reproduce the issue locally using the steps in the issue description.",
-  "If you are able to understand the issue, reproduce it, and make progress on a local fix, that is a strong sign that this is a good first issue for you to claim.",
+  "If you are able to understand the issue, reproduce it, and make progress on a local fix, that is a strong sign that this is a good issue for you to claim.",
 ];
 
 /**
- * Builds the live GitHub issue-filter URL for all open unassigned GFIs.
+ * Builds the GitHub issue-filter URL for open, unassigned high/medium impact issues.
  *
  * @param platform The selected contribution platform.
  * @returns The GitHub issues URL with the matching filters.
  */
-function getGfiLink(platform: ContributionPlatform): string {
+function getIssueLink(platform: ContributionPlatform): string {
   const repoTarget = GITHUB_REPOS[platform];
-  const searchQuery = `is:issue state:open no:assignee label:"good first issue"`;
+  const searchQuery =
+    'is:issue state:open no:assignee label:"Impact: High","Impact: Medium"';
 
   return `https://github.com/${repoTarget.owner}/${repoTarget.repo}/issues?q=${encodeURIComponent(searchQuery)}`;
 }
@@ -76,13 +77,12 @@ export default function MyContributionJourneyIssueFinder({
               ))}
             </ol>
             <div className="rounded-lg border-l-4 border-blue-300 bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-700">
-              <span className="font-semibold text-slate-900">Note:</span> At the
-              beginning, try to pick only{" "}
+              <span className="font-semibold text-slate-900">Note:</span>{" "}
+              Don&apos;t work on issues with the{" "}
               <span className="font-semibold text-slate-900">
-                good first issues
-              </span>
-              . They are intentionally more beginner-friendly and are usually
-              much more approachable than non-GFI issues.
+                triage needed
+              </span>{" "}
+              label.
             </div>
           </div>
         </div>
@@ -94,11 +94,11 @@ export default function MyContributionJourneyIssueFinder({
             </span>
             <div className="space-y-1.5">
               <p className="text-base font-semibold text-slate-900">
-                Browse open GFIs
+                Browse open issues
               </p>
               <p className="text-sm leading-6 text-slate-600">
-                See every unassigned good first issue in one place and find
-                starter work that matches your interests.
+                See open, unassigned high/medium impact issues in one place and
+                find work that matches your interests.
               </p>
             </div>
             <span className="inline-flex items-center rounded-full bg-green-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-green-800">
@@ -114,12 +114,12 @@ export default function MyContributionJourneyIssueFinder({
               </span>
             ) : (
               <a
-                href={getGfiLink(platform)}
+                href={getIssueLink(platform)}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800"
               >
-                Open GFIs on GitHub
+                Open issues on GitHub
                 <ExternalLink className="h-4 w-4" />
               </a>
             )}

@@ -94,14 +94,6 @@ const SAMPLE_MEMBERS: Record<string, TeamMember[]> = {
   ],
 };
 
-const SAMPLE_GFI_COUNT: Record<string, number> = {
-  ANDROID_CLAM: 6,
-  ANDROID_DEV_WORKFLOW_INFRA: 6,
-  WEB_CORE: 14,
-  WEB_DEV_WORKFLOW: 10,
-  WEB_LEAP: 12,
-};
-
 const SAMPLE_UNANSWERED_ISSUES: Record<string, number[]> = {
   ANDROID_CLAM: [4, 5, 5, 6, 7, 6, 8, 9, 8, 10],
   ANDROID_DEV_WORKFLOW_INFRA: [2, 2, 3, 4, 4, 5, 6, 6, 7, 7],
@@ -131,7 +123,6 @@ export async function generateTeamReportsDummyData(): Promise<DummyDataGeneratio
   await Promise.all(
     TEAM_DEFINITIONS.map((team) =>
       upsertTeam(team.teamId, {
-        gfiCount: SAMPLE_GFI_COUNT[team.teamId] ?? 0,
         lastUpdated,
         leads: SAMPLE_LEADS[team.teamId] ?? [],
         members: SAMPLE_MEMBERS[team.teamId] ?? [],

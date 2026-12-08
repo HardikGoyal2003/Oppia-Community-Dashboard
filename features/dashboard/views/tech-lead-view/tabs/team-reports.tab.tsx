@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import type { ContributionPlatform } from "@/lib/auth/auth.types";
 import { getRoleDisplayLabel } from "@/lib/auth/role-display";
 import { formatDisplayValue } from "@/lib/utils/display.utils";
-import { TeamGfiSummary } from "@/features/dashboard/shared/gfi/team-gfi-summary";
+
 import { PlatformUnansweredIssuesChart } from "@/features/dashboard/shared/team-reports/components/platform-unanswered-issues-chart";
 import { useActionItems } from "@/features/dashboard/shared/action-items/hooks/use-action-items.hook";
 import { getActiveActionItemsForTeam } from "@/features/dashboard/shared/action-items/action-items.utils";
@@ -18,7 +18,6 @@ type TeamLead = {
 
 type TeamReport = {
   id: string;
-  gfiCount: number;
   lastUpdated: string | Date;
   leads: TeamLead[];
   metrics: Array<{
@@ -215,8 +214,8 @@ export function TeamReportsTab() {
       <div>
         <h1 className="text-2xl font-semibold text-slate-900">Team Reports</h1>
         <p className="mt-2 text-sm text-slate-600">
-          Compare unanswered issue trends, current GFI coverage, and team lead
-          presence across all teams.
+          Compare unanswered issue trends and team lead presence across all
+          teams.
         </p>
       </div>
 
@@ -257,18 +256,6 @@ export function TeamReportsTab() {
             </div>
 
             <div className="space-y-6 px-6 py-6">
-              <div>
-                <h3 className="text-sm font-semibold text-slate-900">
-                  GFI Count
-                </h3>
-                <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
-                  <TeamGfiSummary
-                    gfiCount={report.gfiCount}
-                    platform={report.platform}
-                  />
-                </div>
-              </div>
-
               <div className="grid gap-4 xl:grid-cols-[1.05fr_1.4fr]">
                 <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
                   <h3 className="text-sm font-semibold text-slate-900">

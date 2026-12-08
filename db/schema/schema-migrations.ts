@@ -38,108 +38,6 @@ function addSchemaVersionField(version: number): SchemaMigration {
 }
 
 /**
- * Determines whether a value is a valid GFI count.
- *
- * @param value The raw value to inspect.
- * @returns True when the value is a finite, non-negative integer.
- */
-function isValidGfiCount(
-  value: FirebaseFirestore.DocumentData[string],
-): value is number {
-  return (
-    typeof value === "number" &&
-    Number.isFinite(value) &&
-    value >= 0 &&
-    Number.isInteger(value)
-  );
-}
-
-/**
- * Builds the migration that collapses the per-domain GFI count object into a
- * single total GFI count.
- *
- * @returns The migration from team schema version 1 to version 2.
- */
-function collapseTeamGfiCounts(): SchemaMigration {
-  return {
-    toVersion: 2,
-    migrate: (document) => {
-      const legacyFields = [
-        "backend",
-        "frontend",
-        "fullstack",
-        "uncategorized",
-      ] as const;
-
-      if (
-        document.gfiCount !== undefined &&
-        !isValidGfiCount(document.gfiCount)
-      ) {
-        throw new DbValidationError(
-          "gfiCount",
-          "gfiCount must be a finite non-negative integer.",
-        );
-      }
-
-      const hasExistingGfiCount = isValidGfiCount(document.gfiCount);
-      const rawCounts = document.gfiCounts;
-      let gfiCount = hasExistingGfiCount ? document.gfiCount : 0;
-
-      if (rawCounts !== undefined) {
-        if (
-          rawCounts === null ||
-          typeof rawCounts !== "object" ||
-          Array.isArray(rawCounts)
-        ) {
-          throw new DbValidationError(
-            "gfiCounts",
-            "Legacy gfiCounts must be an object when present.",
-          );
-        }
-
-        const counts = rawCounts as Record<
-          string,
-          FirebaseFirestore.DocumentData[string]
-        >;
-        let hasLegacyCount = false;
-        let derivedTotal = 0;
-
-        for (const field of legacyFields) {
-          if (!(field in counts)) {
-            continue;
-          }
-
-          const value = counts[field];
-          if (!isValidGfiCount(value)) {
-            throw new DbValidationError(
-              `gfiCounts.${field}`,
-              "Legacy GFI counts must be finite non-negative integers.",
-            );
-          }
-
-          hasLegacyCount = true;
-          derivedTotal += value;
-        }
-
-        if (!hasExistingGfiCount && hasLegacyCount) {
-          gfiCount = derivedTotal;
-        }
-      }
-
-      const migratedDocument: FirebaseFirestore.DocumentData = {
-        ...document,
-        gfiCount,
-        schemaVersion: 2,
-      };
-
-      delete migratedDocument.gfiCounts;
-
-      return migratedDocument;
-    },
-  };
-}
-
-/**
  * Ordered migrations for every versioned model.
  *
  * Version 1 is the first versioned shape: it adds `schemaVersion` to documents
@@ -164,7 +62,7 @@ const SCHEMA_MIGRATIONS: Record<SchemaKey, readonly SchemaMigration[]> = {
   [SCHEMA_KEYS.REVIEW_CYCLE_ANALYTICS]: [addSchemaVersionField(1)],
   [SCHEMA_KEYS.REVIEW_CYCLE_BACKFILL]: [addSchemaVersionField(1)],
   [SCHEMA_KEYS.TEAM_REVIEWERS]: [addSchemaVersionField(1)],
-  [SCHEMA_KEYS.TEAMS]: [addSchemaVersionField(1), collapseTeamGfiCounts()],
+  [SCHEMA_KEYS.TEAMS]: [addSchemaVersionField(1), addSchemaVersionField(2)],
   [SCHEMA_KEYS.UNREGISTERED_MEMBERS]: [addSchemaVersionField(1)],
   [SCHEMA_KEYS.USER_JOURNEY_PROGRESS]: [addSchemaVersionField(1)],
   [SCHEMA_KEYS.USER_NOTIFICATIONS]: [addSchemaVersionField(1)],

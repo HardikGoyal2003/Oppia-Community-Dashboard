@@ -120,7 +120,6 @@ Fields:
 - `teamName: string`
 - `leads: Array<{ uid: string, username: string, role: "TEAM_LEAD" | "LEAD_TRAINEE" }>`
 - `members: Array<{ uid: string, username: string }>`
-- `gfiCount: number`
 - `lastUpdated: Timestamp`
 - `schemaVersion: number`
 
