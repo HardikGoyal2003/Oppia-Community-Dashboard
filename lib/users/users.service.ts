@@ -1,6 +1,6 @@
 import { getKnownRoleDisplayLabel } from "@/lib/auth/role-display";
 import type { ContributionPlatform, UserRole } from "@/lib/auth/auth.types";
-import { DbNotFoundError, DbValidationError } from "@/lib/errors";
+import { DbNotFoundError, DbValidationError } from "@/db/db.errors";
 import {
   getUserById,
   getUsersByPlatform,

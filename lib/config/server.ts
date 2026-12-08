@@ -8,6 +8,7 @@
  */
 
 export {
+  isDevelopmentMode,
   readBooleanEnv,
   readEnv,
   readEnvWithDefault,

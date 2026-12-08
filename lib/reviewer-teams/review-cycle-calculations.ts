@@ -75,7 +75,7 @@ export const PR_SIZE_SCATTER_LIMIT = 400;
  *
  * @returns An aggregate with every counter reset.
  */
-export function createEmptyAggregate(): ReviewCycleAggregate {
+function createEmptyAggregate(): ReviewCycleAggregate {
   return {
     completedReviews: 0,
     reviewedPrCount: 0,
@@ -268,7 +268,7 @@ function hasApprovalTiming(stats: PrScatterSource): stats is PrScatterSource & {
  * @param prStats PR stats used as scatter inputs.
  * @returns Scatter points for the most recent approved PRs, sorted by size.
  */
-export function buildScatter(
+function buildScatter(
   prStats: Iterable<PrScatterSource>,
 ): ReviewerTeamsAnalytics["prSizeScatter"] {
   return Array.from(prStats)

@@ -1,19 +1,15 @@
-import { getServerSession } from "next-auth";
-import { redirect } from "next/navigation";
 import { UnauthorizedScreen } from "@/components/error/unauthorized-screen";
 import { Navbar } from "@/components/layout/navbar";
-import { authOptions } from "@/lib/auth/auth.options";
+import { isSuperAdminRole } from "@/lib/auth/roles";
+import { requirePageSession } from "@/lib/auth/session";
+import { isDevelopmentMode } from "@/lib/config/server";
 import { ControlPanelTabs } from "@/features/control-panel/components/control-panel-tabs";
 
 export default async function ControlPanelPage() {
-  const session = await getServerSession(authOptions);
-  const showDevTools = process.env.NODE_ENV === "development";
+  const session = await requirePageSession();
+  const showDevTools = isDevelopmentMode();
 
-  if (!session || !session.user) {
-    redirect("/login");
-  }
-
-  if (session.user.role !== "SUPER_ADMIN") {
+  if (!isSuperAdminRole(session.user.role)) {
     return <UnauthorizedScreen />;
   }
 

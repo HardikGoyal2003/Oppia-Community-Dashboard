@@ -11,6 +11,10 @@ import {
   YAxis,
 } from "recharts";
 import { formatDisplayValue } from "@/lib/utils/display.utils";
+import {
+  formatChartTickLabel,
+  formatChartTooltipLabel,
+} from "@/lib/utils/chart.utils";
 import type { PlatformUnansweredIssuesChartReport } from "../team-reports.types";
 
 type ChartTooltipPayloadItem = {
@@ -36,25 +40,6 @@ function getChartTeamLabel(teamName: string): string {
     .replace(/^\[(web|android)\]\s*/i, "")
     .replace(/\s+team\b.*$/i, "")
     .trim();
-}
-
-function formatChartTickLabel(capturedAtIso: string): string {
-  return new Intl.DateTimeFormat("en-IN", {
-    day: "2-digit",
-    hour: "2-digit",
-    hour12: true,
-    minute: "2-digit",
-    month: "short",
-    timeZone: "Asia/Kolkata",
-  }).format(new Date(capturedAtIso));
-}
-
-function formatChartTooltipLabel(capturedAtIso: string): string {
-  return new Intl.DateTimeFormat("en-IN", {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: "Asia/Kolkata",
-  }).format(new Date(capturedAtIso));
 }
 
 function getPlatformChartData(

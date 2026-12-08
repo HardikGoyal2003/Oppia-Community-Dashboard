@@ -1,7 +1,7 @@
 "use client";
 
 import type { ChartTooltipPayloadItem } from "../overview.types";
-import { formatChartTooltipLabel } from "../overview.utils";
+import { formatChartTooltipLabel } from "@/lib/utils/chart.utils";
 
 export function TeamOverviewChartTooltip({
   active,

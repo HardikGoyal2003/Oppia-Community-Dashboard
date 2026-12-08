@@ -1,30 +1,24 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth/auth.options";
+import { requireTeamLead } from "@/lib/auth/session";
 import { getTeamReportForAssignment } from "@/lib/team-reports/team-reports.service";
 
-function canViewOwnTeamReport(role: string): boolean {
-  return role === "TEAM_LEAD" || role === "LEAD_TRAINEE";
-}
-
 export async function GET() {
-  const session = await getServerSession(authOptions);
+  const auth = await requireTeamLead();
 
-  if (!session || !session.user || !canViewOwnTeamReport(session.user.role)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+  if (auth.response) {
+    return auth.response;
   }
 
-  if (!session.user.team || !session.user.platform) {
+  const { team, platform } = auth.session.user;
+
+  if (!team || !platform) {
     return NextResponse.json(
       { error: "Your team assignment is incomplete." },
       { status: 400 },
     );
   }
 
-  const report = await getTeamReportForAssignment(
-    session.user.team,
-    session.user.platform,
-  );
+  const report = await getTeamReportForAssignment(team, platform);
 
   if (!report) {
     return NextResponse.json(

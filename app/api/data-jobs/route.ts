@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth/auth.options";
-import { DbNotFoundError } from "@/lib/errors";
+import { requireSuperAdmin } from "@/lib/auth/session";
+import { toDbErrorResponse } from "@/lib/api/error-response";
 import {
   listAvailableDataJobs,
   listRecentDataJobRuns,
@@ -19,15 +18,11 @@ type DataJobRunRequestBody = {
   jobKey?: string;
 };
 
-function isSuperAdmin(role: string | undefined): boolean {
-  return role === "SUPER_ADMIN";
-}
-
 export async function GET() {
-  const session = await getServerSession(authOptions);
+  const auth = await requireSuperAdmin();
 
-  if (!session || !session.user || !isSuperAdmin(session.user.role)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+  if (auth.response) {
+    return auth.response;
   }
 
   try {
@@ -38,23 +33,24 @@ export async function GET() {
 
     return NextResponse.json({ jobs, runs });
   } catch (error) {
-    return NextResponse.json(
-      {
-        error:
-          error instanceof Error ? error.message : "Failed to load data jobs.",
-      },
-      { status: 500 },
-    );
+    const response = toDbErrorResponse(error);
+
+    if (response) {
+      return response;
+    }
+
+    throw error;
   }
 }
 
 export async function POST(req: Request) {
-  const session = await getServerSession(authOptions);
+  const auth = await requireSuperAdmin();
 
-  if (!session || !session.user || !isSuperAdmin(session.user.role)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+  if (auth.response) {
+    return auth.response;
   }
 
+  const { session } = auth;
   const body = (await req.json()) as DataJobRunRequestBody;
   const jobKey = typeof body.jobKey === "string" ? body.jobKey.trim() : "";
   const dryRun = Boolean(body.dryRun);
@@ -84,16 +80,12 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ run });
   } catch (error) {
-    if (error instanceof DbNotFoundError) {
-      return NextResponse.json({ error: error.message }, { status: 404 });
+    const response = toDbErrorResponse(error);
+
+    if (response) {
+      return response;
     }
 
-    return NextResponse.json(
-      {
-        error:
-          error instanceof Error ? error.message : "Failed to run data job.",
-      },
-      { status: 500 },
-    );
+    throw error;
   }
 }

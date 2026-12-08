@@ -1,46 +1,36 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth/auth.options";
-import { ContributionPlatform, UserRole } from "@/lib/auth/auth.types";
-import {
-  DbAuthorizationError,
-  DbNotFoundError,
-  DbValidationError,
-} from "@/lib/errors";
+import { parseContributionPlatform } from "@/lib/auth/auth.types";
+import { isAssignableUserRole } from "@/lib/auth/roles";
+import { requireAdmin } from "@/lib/auth/session";
+import { toDbErrorResponse } from "@/lib/api/error-response";
 import {
   getManagedUsers,
   updateManagedUserAccess,
 } from "@/lib/users/users.service";
 
-function canManageUsers(role: UserRole): boolean {
-  return role === "ADMIN" || role === "SUPER_ADMIN";
-}
-
 export async function GET(req: Request) {
-  const session = await getServerSession(authOptions);
+  const auth = await requireAdmin();
 
-  if (!session || !session.user || !canManageUsers(session.user.role)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+  if (auth.response) {
+    return auth.response;
   }
 
   const { searchParams } = new URL(req.url);
-  const platformParam = searchParams.get("platform");
   const platform =
-    platformParam === "WEB" || platformParam === "ANDROID"
-      ? (platformParam as ContributionPlatform)
-      : undefined;
+    parseContributionPlatform(searchParams.get("platform")) ?? undefined;
 
   const users = await getManagedUsers(platform);
   return NextResponse.json(users);
 }
 
 export async function PATCH(req: Request) {
-  const session = await getServerSession(authOptions);
+  const auth = await requireAdmin();
 
-  if (!session || !session.user || !canManageUsers(session.user.role)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+  if (auth.response) {
+    return auth.response;
   }
 
+  const { session } = auth;
   const body = await req.json();
   const uid = typeof body.uid === "string" ? body.uid.trim() : "";
   const role = typeof body.role === "string" ? body.role.trim() : "";
@@ -49,7 +39,13 @@ export async function PATCH(req: Request) {
     typeof body.githubUsername === "string" ? body.githubUsername.trim() : "";
   const reason = typeof body.reason === "string" ? body.reason.trim() : "";
 
-  if (!uid || !role || !githubUsername || !reason) {
+  if (
+    !uid ||
+    !role ||
+    !isAssignableUserRole(role) ||
+    !githubUsername ||
+    !reason
+  ) {
     return NextResponse.json(
       { error: "Invalid payload for user update." },
       { status: 400 },
@@ -59,7 +55,7 @@ export async function PATCH(req: Request) {
   try {
     await updateManagedUserAccess({
       uid,
-      role: role as UserRole,
+      role,
       team,
       githubUsername,
       reason,
@@ -70,16 +66,10 @@ export async function PATCH(req: Request) {
       },
     });
   } catch (error) {
-    if (error instanceof DbAuthorizationError) {
-      return NextResponse.json({ error: error.message }, { status: 403 });
-    }
+    const response = toDbErrorResponse(error);
 
-    if (error instanceof DbNotFoundError) {
-      return NextResponse.json({ error: error.message }, { status: 404 });
-    }
-
-    if (error instanceof DbValidationError) {
-      return NextResponse.json({ error: error.message }, { status: 400 });
+    if (response) {
+      return response;
     }
 
     throw error;

@@ -49,7 +49,7 @@ export type SchemaKey = (typeof SCHEMA_KEYS)[keyof typeof SCHEMA_KEYS];
  *
  * Never reuse or renumber a published version.
  */
-export const SCHEMA_VERSIONS = Object.freeze({
+const SCHEMA_VERSIONS = Object.freeze({
   [SCHEMA_KEYS.ACTION_ITEMS]: 1,
   [SCHEMA_KEYS.ARCHIVED_DISCUSSIONS]: 1,
   [SCHEMA_KEYS.ARCHIVED_ISSUES]: 1,

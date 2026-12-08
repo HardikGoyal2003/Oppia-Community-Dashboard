@@ -1,13 +1,16 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth/auth.options";
-import { DbValidationError } from "@/lib/errors";
+import { parseContributionPlatform } from "@/lib/auth/auth.types";
+import {
+  requirePlatform,
+  requireSession,
+  resolveContributionPlatform,
+} from "@/lib/auth/session";
+import { toDbErrorResponse } from "@/lib/api/error-response";
 import {
   archiveDiscussion,
   getArchivedDiscussions,
   unarchiveDiscussion,
 } from "@/lib/archived-discussions/archived-discussions.service";
-import type { ContributionPlatform } from "@/lib/auth/auth.types";
 import type { Discussion } from "@/lib/domain/discussions.types";
 
 type ArchivedDiscussionRequestBody = {
@@ -15,16 +18,6 @@ type ArchivedDiscussionRequestBody = {
   discussionNumber: number;
   platform: string;
 };
-
-function parsePlatform(
-  value: string | null | undefined,
-): ContributionPlatform | null {
-  return value === "WEB" || value === "ANDROID" ? value : null;
-}
-
-function canSelectPlatform(role: string | undefined): boolean {
-  return role === "ADMIN" || role === "SUPER_ADMIN";
-}
 
 function isDiscussion(
   value: Discussion | null | undefined,
@@ -44,49 +37,37 @@ function isDiscussion(
 }
 
 export async function GET(req: Request) {
-  const session = await getServerSession(authOptions);
-
-  if (!session || !session.user || session.invalidUser) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
-  }
-
   const { searchParams } = new URL(req.url);
-  const requestedPlatform = parsePlatform(searchParams.get("platform"));
+  const requestedPlatform = parseContributionPlatform(
+    searchParams.get("platform"),
+  );
 
   // Admins may inspect any platform; everyone else is limited to the
   // platform selected during sign-up.
-  const platform =
-    canSelectPlatform(session.user.role) && requestedPlatform
-      ? requestedPlatform
-      : session.user.platform;
+  const auth = await requirePlatform(requestedPlatform);
 
-  if (!platform) {
-    return NextResponse.json(
-      { error: "No contribution platform found for the current user." },
-      { status: 400 },
-    );
+  if (auth.response) {
+    return auth.response;
   }
 
-  const archivedDiscussions = await getArchivedDiscussions(platform);
+  const archivedDiscussions = await getArchivedDiscussions(auth.platform);
   return NextResponse.json({ archivedDiscussions });
 }
 
 export async function POST(req: Request) {
-  const session = await getServerSession(authOptions);
+  const auth = await requireSession();
 
-  if (!session || !session.user || session.invalidUser) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+  if (auth.response) {
+    return auth.response;
   }
 
+  const { session } = auth;
   const body = (await req.json()) as ArchivedDiscussionRequestBody;
-  const requestedPlatform = parsePlatform(body.platform);
+  const requestedPlatform = parseContributionPlatform(body.platform);
 
   // Admins may modify any platform; everyone else is limited to the
   // platform selected during sign-up.
-  const platform =
-    canSelectPlatform(session.user.role) && requestedPlatform
-      ? requestedPlatform
-      : session.user.platform;
+  const platform = resolveContributionPlatform(session, requestedPlatform);
 
   if (!platform || !isDiscussion(body.discussion)) {
     return NextResponse.json(
@@ -107,9 +88,12 @@ export async function POST(req: Request) {
       session.user.githubUsername,
     );
   } catch (error) {
-    if (error instanceof DbValidationError) {
-      return NextResponse.json({ error: error.message }, { status: 400 });
+    const response = toDbErrorResponse(error);
+
+    if (response) {
+      return response;
     }
+
     throw error;
   }
 
@@ -117,21 +101,19 @@ export async function POST(req: Request) {
 }
 
 export async function DELETE(req: Request) {
-  const session = await getServerSession(authOptions);
+  const auth = await requireSession();
 
-  if (!session || !session.user || session.invalidUser) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+  if (auth.response) {
+    return auth.response;
   }
 
+  const { session } = auth;
   const body = (await req.json()) as ArchivedDiscussionRequestBody;
-  const requestedPlatform = parsePlatform(body.platform);
+  const requestedPlatform = parseContributionPlatform(body.platform);
 
   // Admins may modify any platform; everyone else is limited to the
   // platform selected during sign-up.
-  const platform =
-    canSelectPlatform(session.user.role) && requestedPlatform
-      ? requestedPlatform
-      : session.user.platform;
+  const platform = resolveContributionPlatform(session, requestedPlatform);
 
   if (
     !platform ||
@@ -148,9 +130,12 @@ export async function DELETE(req: Request) {
   try {
     await unarchiveDiscussion(body.discussionNumber, platform);
   } catch (error) {
-    if (error instanceof DbValidationError) {
-      return NextResponse.json({ error: error.message }, { status: 400 });
+    const response = toDbErrorResponse(error);
+
+    if (response) {
+      return response;
     }
+
     throw error;
   }
 

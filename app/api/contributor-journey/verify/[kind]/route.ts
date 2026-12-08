@@ -1,65 +1,14 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import type { Session } from "next-auth";
-import { authOptions } from "@/lib/auth/auth.options";
-import type { ContributionPlatform } from "@/lib/auth/auth.types";
+import { requirePlatform } from "@/lib/auth/session";
 import { JOURNEY_VERIFICATION_KINDS } from "@/lib/domain/contributor-journey.types";
 import type { JourneyVerificationKind } from "@/lib/domain/contributor-journey.types";
 import { verifyContributorJourneyMilestoneByUid } from "@/lib/contributor-journey/contributor-journey-verification.service";
 import { GitHubRestError } from "@/lib/github/github.rest";
-import {
-  DbInvalidStateError,
-  DbNotFoundError,
-  DbValidationError,
-} from "@/lib/errors";
+import { toDbErrorResponse } from "@/lib/api/error-response";
 
 type VerificationRequestBody = {
   url: string;
 };
-
-type AuthorizedJourneyContext =
-  | {
-      platform: ContributionPlatform;
-      response: null;
-      userId: string;
-      githubUsername: string;
-    }
-  | {
-      platform: null;
-      response: NextResponse<{ error: string }>;
-      userId: null;
-      githubUsername?: never;
-    };
-
-function getAuthorizedPlatform(
-  session: Session | null,
-): AuthorizedJourneyContext {
-  if (!session?.user?.id || session.invalidUser) {
-    return {
-      platform: null,
-      response: NextResponse.json({ error: "Unauthorized" }, { status: 403 }),
-      userId: null,
-    };
-  }
-
-  if (!session.user.platform) {
-    return {
-      platform: null,
-      response: NextResponse.json(
-        { error: "No contribution platform found for the current user." },
-        { status: 400 },
-      ),
-      userId: null,
-    };
-  }
-
-  return {
-    platform: session.user.platform,
-    response: null,
-    userId: session.user.id,
-    githubUsername: session.user.githubUsername,
-  };
-}
 
 function parseVerificationKind(value: string): JourneyVerificationKind | null {
   return JOURNEY_VERIFICATION_KINDS.includes(value as JourneyVerificationKind)
@@ -78,14 +27,13 @@ export async function POST(
   req: Request,
   { params }: { params: Promise<{ kind: string }> },
 ) {
-  const session = await getServerSession(authOptions);
-  const { response, platform, userId, githubUsername } =
-    getAuthorizedPlatform(session);
+  const auth = await requirePlatform();
 
-  if (response) {
-    return response;
+  if (auth.response) {
+    return auth.response;
   }
 
+  const { session, platform } = auth;
   const { kind } = await params;
   const parsedKind = parseVerificationKind(kind);
 
@@ -111,25 +59,19 @@ export async function POST(
 
   try {
     const verification = await verifyContributorJourneyMilestoneByUid(
-      userId,
+      session.user.id,
       platform,
       parsedKind,
       url,
-      githubUsername,
+      session.user.githubUsername,
     );
 
     return NextResponse.json(verification);
   } catch (error) {
-    if (error instanceof DbValidationError) {
-      return NextResponse.json({ error: error.message }, { status: 400 });
-    }
+    const response = toDbErrorResponse(error);
 
-    if (error instanceof DbInvalidStateError) {
-      return NextResponse.json({ error: error.message }, { status: 409 });
-    }
-
-    if (error instanceof DbNotFoundError) {
-      return NextResponse.json({ error: error.message }, { status: 404 });
+    if (response) {
+      return response;
     }
 
     if (error instanceof GitHubRestError) {

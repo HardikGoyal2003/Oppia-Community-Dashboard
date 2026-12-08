@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth/auth.options";
+import { parseContributionPlatform } from "@/lib/auth/auth.types";
+import {
+  platformRequiredResponse,
+  requireSession,
+  resolveContributionPlatform,
+} from "@/lib/auth/session";
 import { GITHUB_REPOS } from "@/lib/config";
 import {
   fetchUnansweredIssues,
@@ -14,22 +18,14 @@ import {
 } from "@/lib/org-meta/org-meta.service";
 import type { ContributionPlatform } from "@/lib/auth/auth.types";
 
-function parsePlatform(
-  value: string | null | undefined,
-): ContributionPlatform | null {
-  return value === "WEB" || value === "ANDROID" ? value : null;
-}
-
-function canSelectPlatform(role: string | undefined): boolean {
-  return role === "ADMIN" || role === "SUPER_ADMIN";
-}
-
 export async function POST(req: Request) {
-  const session = await getServerSession(authOptions);
+  const auth = await requireSession();
 
-  if (!session || !session.user || session.invalidUser) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+  if (auth.response) {
+    return auth.response;
   }
+
+  const { session } = auth;
 
   try {
     let clientOrgMeta: FetcherOrgMeta | undefined;
@@ -40,23 +36,17 @@ export async function POST(req: Request) {
       if (body.orgMeta && isValidCachedOrgMeta(body.orgMeta)) {
         clientOrgMeta = toFetcherOrgMeta(body.orgMeta);
       }
-      requestedPlatform = parsePlatform(body.platform);
+      requestedPlatform = parseContributionPlatform(body.platform);
     } catch {
       // No body or invalid JSON — proceed without client orgMeta.
     }
 
     // Admins may inspect any platform; everyone else is limited to the
     // platform selected during sign-up.
-    const platform =
-      canSelectPlatform(session.user.role) && requestedPlatform
-        ? requestedPlatform
-        : session.user.platform;
+    const platform = resolveContributionPlatform(session, requestedPlatform);
 
     if (!platform) {
-      return NextResponse.json(
-        { error: "No contribution platform found for the current user." },
-        { status: 400 },
-      );
+      return platformRequiredResponse();
     }
 
     const repoTarget = GITHUB_REPOS[platform];

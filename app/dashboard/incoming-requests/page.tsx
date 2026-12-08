@@ -1,27 +1,18 @@
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth/auth.options";
 import { redirect } from "next/navigation";
+import { isAdminRole, isTeamLeadRole } from "@/lib/auth/roles";
+import { requirePagePlatform } from "@/lib/auth/session";
 import { IncomingRequestTab } from "@/features/dashboard/views/tech-lead-view/tabs/incoming-request.tab";
 import { TeamIncomingRequestsTab } from "@/features/dashboard/views/team-lead-view/tabs/incoming-requests.tab";
 
 export default async function IncomingRequestsPage() {
-  const session = await getServerSession(authOptions);
+  const { session } = await requirePagePlatform();
+  const { role } = session.user;
 
-  if (!session?.user) {
-    redirect("/login");
-  }
-
-  const { role, platform } = session.user;
-
-  if (platform === null) {
-    redirect("/dashboard");
-  }
-
-  if (role === "ADMIN" || role === "SUPER_ADMIN") {
+  if (isAdminRole(role)) {
     return <IncomingRequestTab />;
   }
 
-  if (role === "TEAM_LEAD" || role === "LEAD_TRAINEE") {
+  if (isTeamLeadRole(role)) {
     return <TeamIncomingRequestsTab />;
   }
 

@@ -1,40 +1,28 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth/auth.options";
-import { UserRole } from "@/lib/auth/auth.types";
-import {
-  DbAuthorizationError,
-  DbInvalidStateError,
-  DbNotFoundError,
-  DbValidationError,
-} from "@/lib/errors";
+import { requireTeamLead } from "@/lib/auth/session";
+import { toDbErrorResponse } from "@/lib/api/error-response";
 import {
   listPendingTeamMemberAccessRequests,
   resolveTeamMemberAccessRequest,
 } from "@/lib/member-access-requests/member-access-requests.service";
 
-function canManageTeamRequests(role: UserRole): boolean {
-  return role === "TEAM_LEAD" || role === "LEAD_TRAINEE";
-}
-
 export async function GET() {
-  const session = await getServerSession(authOptions);
+  const auth = await requireTeamLead();
 
-  if (!session || !session.user || !canManageTeamRequests(session.user.role)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+  if (auth.response) {
+    return auth.response;
   }
 
-  if (!session.user.team || !session.user.platform) {
+  const { team, platform } = auth.session.user;
+
+  if (!team || !platform) {
     return NextResponse.json(
       { error: "Your team assignment is incomplete." },
       { status: 400 },
     );
   }
 
-  const requests = await listPendingTeamMemberAccessRequests(
-    session.user.platform,
-    session.user.team,
-  );
+  const requests = await listPendingTeamMemberAccessRequests(platform, team);
 
   return NextResponse.json({
     pending: requests,
@@ -42,12 +30,13 @@ export async function GET() {
 }
 
 export async function PATCH(req: Request) {
-  const session = await getServerSession(authOptions);
+  const auth = await requireTeamLead();
 
-  if (!session || !session.user || !canManageTeamRequests(session.user.role)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+  if (auth.response) {
+    return auth.response;
   }
 
+  const { session } = auth;
   const body = await req.json();
   const requestId =
     typeof body.requestId === "string" ? body.requestId.trim() : "";
@@ -91,20 +80,10 @@ export async function PATCH(req: Request) {
       },
     });
   } catch (error) {
-    if (error instanceof DbAuthorizationError) {
-      return NextResponse.json({ error: error.message }, { status: 403 });
-    }
+    const response = toDbErrorResponse(error);
 
-    if (error instanceof DbNotFoundError) {
-      return NextResponse.json({ error: error.message }, { status: 404 });
-    }
-
-    if (error instanceof DbInvalidStateError) {
-      return NextResponse.json({ error: error.message }, { status: 409 });
-    }
-
-    if (error instanceof DbValidationError) {
-      return NextResponse.json({ error: error.message }, { status: 400 });
+    if (response) {
+      return response;
     }
 
     throw error;

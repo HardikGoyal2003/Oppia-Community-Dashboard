@@ -7,6 +7,7 @@ import {
   markActionItemsNotified,
 } from "@/db/action-items/action-items.db";
 import { getUsersByTeam } from "@/db/users/users.db";
+import { isTeamLeadRole } from "@/lib/auth/roles";
 import { getAppBaseUrl } from "@/lib/config/server";
 import { resolveTeamLeadEmail } from "@/lib/config/lead-emails";
 import {
@@ -104,7 +105,7 @@ async function getDigestRecipientsForTeam(
   const users = await getUsersByTeam(teamKey);
 
   return users
-    .filter((user) => user.role === "TEAM_LEAD" || user.role === "LEAD_TRAINEE")
+    .filter((user) => isTeamLeadRole(user.role))
     .map((user) => ({
       uid: user.id,
       email: resolveTeamLeadEmail(teamKey) ?? (user.email?.trim() || null),

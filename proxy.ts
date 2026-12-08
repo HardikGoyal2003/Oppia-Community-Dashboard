@@ -1,6 +1,7 @@
 import { withAuth } from "next-auth/middleware";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
+import { isSuperAdminRole } from "@/lib/auth/roles";
 import { isMaintenanceModeEnabled } from "@/lib/config/maintenance";
 
 export default withAuth(
@@ -17,7 +18,7 @@ export default withAuth(
         };
       }
     ).nextauth?.token;
-    const isSuperAdmin = token?.role === "SUPER_ADMIN";
+    const isSuperAdmin = isSuperAdminRole(token?.role);
 
     if (maintenanceModeEnabled) {
       if (isSuperAdmin) {

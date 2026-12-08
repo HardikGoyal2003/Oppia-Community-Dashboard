@@ -1,38 +1,25 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth/auth.options";
-import { ContributionPlatform, UserRole } from "@/lib/auth/auth.types";
+import { parseContributionPlatform } from "@/lib/auth/auth.types";
 import { isAssignableUserRole } from "@/lib/auth/roles";
-import {
-  DbAuthorizationError,
-  DbInvalidStateError,
-  DbNotFoundError,
-  DbValidationError,
-  PendingMemberAccessRequestError,
-} from "@/lib/errors";
+import { requireAdmin, requireSession } from "@/lib/auth/session";
+import { toDbErrorResponse } from "@/lib/api/error-response";
+import { PendingMemberAccessRequestError } from "@/db/db.errors";
 import {
   listPendingAdminMemberAccessRequests,
   resolveAdminMemberAccessRequest,
   submitMemberAccessRequest,
 } from "@/lib/member-access-requests/member-access-requests.service";
 
-function canManageRequests(role: UserRole): boolean {
-  return role === "ADMIN" || role === "SUPER_ADMIN";
-}
-
 export async function GET(req: Request) {
-  const session = await getServerSession(authOptions);
+  const auth = await requireAdmin();
 
-  if (!session || !session.user || !canManageRequests(session.user.role)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+  if (auth.response) {
+    return auth.response;
   }
 
   const { searchParams } = new URL(req.url);
-  const platformParam = searchParams.get("platform");
   const platform =
-    platformParam === "WEB" || platformParam === "ANDROID"
-      ? (platformParam as ContributionPlatform)
-      : undefined;
+    parseContributionPlatform(searchParams.get("platform")) ?? undefined;
 
   const requests = await listPendingAdminMemberAccessRequests(platform);
   return NextResponse.json({
@@ -41,12 +28,13 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const session = await getServerSession(authOptions);
+  const auth = await requireSession();
 
-  if (!session || !session.user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+  if (auth.response) {
+    return auth.response;
   }
 
+  const { session } = auth;
   const body = await req.json();
   const team = typeof body.team === "string" ? body.team.trim() : "";
   const role = typeof body.role === "string" ? body.role.trim() : "";
@@ -59,8 +47,7 @@ export async function POST(req: Request) {
     );
   }
 
-  const username = session.user?.githubUsername;
-  const platform = session.user?.platform;
+  const { githubUsername: username, platform } = session.user;
 
   if (!username) {
     return NextResponse.json(
@@ -82,7 +69,7 @@ export async function POST(req: Request) {
   try {
     await submitMemberAccessRequest({
       userId: session.user.id,
-      platform: platform as ContributionPlatform,
+      platform,
       team,
       role,
       note,
@@ -104,27 +91,26 @@ export async function POST(req: Request) {
       );
     }
 
-    return NextResponse.json(
-      {
-        error:
-          error instanceof Error
-            ? error.message
-            : "Failed to submit access request.",
-      },
-      { status: 409 },
-    );
+    const response = toDbErrorResponse(error);
+
+    if (response) {
+      return response;
+    }
+
+    throw error;
   }
 
   return NextResponse.json({ success: true });
 }
 
 export async function PATCH(req: Request) {
-  const session = await getServerSession(authOptions);
+  const auth = await requireAdmin();
 
-  if (!session || !session.user || !canManageRequests(session.user.role)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+  if (auth.response) {
+    return auth.response;
   }
 
+  const { session } = auth;
   const body = await req.json();
   const requestId =
     typeof body.requestId === "string" ? body.requestId.trim() : "";
@@ -159,20 +145,10 @@ export async function PATCH(req: Request) {
       },
     });
   } catch (error) {
-    if (error instanceof DbAuthorizationError) {
-      return NextResponse.json({ error: error.message }, { status: 403 });
-    }
+    const response = toDbErrorResponse(error);
 
-    if (error instanceof DbNotFoundError) {
-      return NextResponse.json({ error: error.message }, { status: 404 });
-    }
-
-    if (error instanceof DbInvalidStateError) {
-      return NextResponse.json({ error: error.message }, { status: 409 });
-    }
-
-    if (error instanceof DbValidationError) {
-      return NextResponse.json({ error: error.message }, { status: 400 });
+    if (response) {
+      return response;
     }
 
     throw error;

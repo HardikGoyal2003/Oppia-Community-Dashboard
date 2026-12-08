@@ -13,6 +13,7 @@ import { CategorizedProjectIssues } from "../dashboard.types";
 import { useProjectIssuesStore } from "./issues/store/project-issues.store";
 import { categorizeIssues } from "./issues/services/categorize-issues.service";
 import type { ContributionPlatform } from "@/lib/auth/auth.types";
+import { isAdminRole } from "@/lib/auth/roles";
 import { getArchivedIssuesForPlatform } from "./issues/services/archived-issues-api.service";
 import {
   getCachedData,
@@ -20,16 +21,11 @@ import {
   computeTtlFromLastUpdated,
 } from "@/lib/utils/local-storage-cache.utils";
 import { getErrorCodeMeta } from "@/lib/errors/error-codes";
+import type { ClientOrgMetaInput as CachedOrgMeta } from "@/lib/org-meta/org-meta.service";
 import { ErrorCard } from "@/components/error/error-card";
 import { formatDisplayValue } from "@/lib/utils/display.utils";
 import { MonitorSmartphone } from "lucide-react";
 import { cn } from "@/lib/utils/classnames.utils";
-
-type CachedOrgMeta = {
-  orgMembers: string[];
-  collaborators: { login: string; permission: string }[];
-  lastUpdated: string;
-};
 
 const ORG_META_CACHE_KEY_PREFIX = "oppia_org_meta";
 const GITHUB_API_UNAVAILABLE_META = getErrorCodeMeta("GITHUB_API_UNAVAILABLE");
@@ -57,7 +53,7 @@ export default function UnansweredIssuesTab() {
   const { data: session } = useSession();
   const sessionPlatform = session?.user?.platform ?? null;
   const role = session?.user?.role;
-  const isAdmin = role === "ADMIN" || role === "SUPER_ADMIN";
+  const isAdmin = isAdminRole(role);
 
   const [selectedPlatform, setSelectedPlatform] =
     useState<ContributionPlatform | null>(null);

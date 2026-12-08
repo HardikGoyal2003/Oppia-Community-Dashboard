@@ -11,44 +11,17 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import {
+  formatElapsedDuration,
+  formatHoursDuration,
+} from "@/lib/utils/date.utils";
 
-export const PENDING_STALE_CUTOFF_HOURS = 48;
-
-/**
- * Formats the time a PR has been waiting for a review.
- *
- * @param iso The assignment timestamp.
- * @param nowMs The current timestamp in ms.
- * @returns A compact elapsed-time label.
- */
-export function waitingSince(iso: string, nowMs: number): string {
-  const hours = (nowMs - new Date(iso).getTime()) / 3_600_000;
-  if (hours < 1) return `${Math.round(hours * 60)}m`;
-  if (hours < 24) return `${Math.round(hours)}h`;
-  const days = Math.floor(hours / 24);
-  const remaining = Math.round(hours % 24);
-  return `${days}d ${remaining}h`;
-}
-
-/**
- * Formats an average duration in hours.
- *
- * @param hours The average duration, or null when unavailable.
- * @returns A human-readable duration label.
- */
-export function formatHours(hours: number | null): string {
-  if (hours === null) return "—";
-  if (hours < 1) return `${Math.round(hours * 60)}m`;
-  if (hours < 24) return `${Math.round(hours)}h`;
-  const days = Math.floor(hours / 24);
-  const remaining = Math.round(hours % 24);
-  return remaining === 0 ? `${days}d` : `${days}d ${remaining}h`;
-}
+const PENDING_STALE_CUTOFF_HOURS = 48;
 
 /**
  * Renders a labelled reviewer metric with an explanatory tooltip.
  */
-export function Stat({
+function Stat({
   label,
   value,
   tooltip,
@@ -104,12 +77,12 @@ export function ReviewerStats({ reviewer }: { reviewer: ReviewerTeamMember }) {
         />
         <Stat
           label="First review"
-          value={formatHours(reviewer.avgReviewTimeHours)}
+          value={formatHoursDuration(reviewer.avgReviewTimeHours)}
           tooltip="Average time from initial assignment to the reviewer's first review submission."
         />
         <Stat
           label="To approval"
-          value={formatHours(reviewer.avgTimeToApprovalHours)}
+          value={formatHoursDuration(reviewer.avgTimeToApprovalHours)}
           tooltip="Average time from initial assignment to the reviewer's first approval."
         />
         <Stat
@@ -231,7 +204,7 @@ export function PendingReviewRows({
               }
             >
               <Clock className={compact ? "h-2.5 w-2.5" : "h-3 w-3"} />
-              {waitingSince(pr.assignedAt, nowMs)}
+              {formatElapsedDuration(nowMs - new Date(pr.assignedAt).getTime())}
             </span>
           </div>
         );

@@ -148,7 +148,7 @@ export async function syncActionItems(): Promise<ActionItemSyncSummary> {
  * @param right The second item.
  * @returns The sort comparison result.
  */
-export function compareActionItemsForDisplay(
+function compareActionItemsForDisplay(
   left: ActionItemModel,
   right: ActionItemModel,
 ): number {

@@ -1,16 +1,15 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth/auth.options";
+import { requireSession } from "@/lib/auth/session";
 import { getMyReviewerReport } from "@/lib/reviewer-teams/reviewer-teams-dashboard.service";
 
 export async function GET() {
-  const session = await getServerSession(authOptions);
+  const auth = await requireSession();
 
-  if (!session?.user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+  if (auth.response) {
+    return auth.response;
   }
 
-  const githubUsername = session.user.githubUsername.trim();
+  const githubUsername = auth.session.user.githubUsername.trim();
 
   if (!githubUsername) {
     return NextResponse.json(

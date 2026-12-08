@@ -93,10 +93,11 @@ export default function TeamLeadOverviewTab() {
   const lastSyncTime = new Date(report.lastUpdated).toLocaleString("en-IN");
 
   const performanceMetrics = report.metrics.slice(-7);
+  const firstMetric = performanceMetrics.at(0);
+  const lastMetric = performanceMetrics.at(-1);
   const performanceTrend =
-    performanceMetrics.length >= 2
-      ? performanceMetrics.at(-1)!.unansweredIssuesCount -
-        performanceMetrics.at(0)!.unansweredIssuesCount
+    performanceMetrics.length >= 2 && firstMetric && lastMetric
+      ? lastMetric.unansweredIssuesCount - firstMetric.unansweredIssuesCount
       : null;
 
   const statCards = [
@@ -106,22 +107,18 @@ export default function TeamLeadOverviewTab() {
       value: performanceMetrics.length,
       showTrend: performanceTrend,
       dataPoints: performanceMetrics,
-      metricCount: report.metrics.length,
-      trend: null,
     },
     {
       icon: Users,
       label: "Leads",
       value: report.leads.length,
       description: "Team leads and lead trainees currently assigned.",
-      trend: null,
     },
     {
       icon: ListChecks,
       label: "Action Items",
       value: unresolvedActionCount,
       description: "Priority follow-ups based on backlog and staffing.",
-      trend: null,
     },
   ];
 

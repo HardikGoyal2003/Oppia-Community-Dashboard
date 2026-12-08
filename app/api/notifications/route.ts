@@ -1,19 +1,19 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth/auth.options";
+import { requireSession } from "@/lib/auth/session";
 import {
   getNotificationsByUid,
   markNotificationAsReadByUid,
 } from "@/lib/notifications/user-notifications.service";
-import { DbNotFoundError } from "@/lib/errors";
+import { toDbErrorResponse } from "@/lib/api/error-response";
 
 export async function GET(req: Request) {
-  const session = await getServerSession(authOptions);
+  const auth = await requireSession();
 
-  if (!session || !session.user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+  if (auth.response) {
+    return auth.response;
   }
 
+  const { session } = auth;
   const { searchParams } = new URL(req.url);
   const statusParam = searchParams.get("status");
   const status =
@@ -28,8 +28,10 @@ export async function GET(req: Request) {
 
     return NextResponse.json({ notifications });
   } catch (error) {
-    if (error instanceof DbNotFoundError) {
-      return NextResponse.json({ error: error.message }, { status: 404 });
+    const response = toDbErrorResponse(error);
+
+    if (response) {
+      return response;
     }
 
     throw error;
@@ -37,12 +39,13 @@ export async function GET(req: Request) {
 }
 
 export async function PATCH(req: Request) {
-  const session = await getServerSession(authOptions);
+  const auth = await requireSession();
 
-  if (!session || !session.user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+  if (auth.response) {
+    return auth.response;
   }
 
+  const { session } = auth;
   const body = await req.json();
   const notificationId =
     typeof body.notificationId === "string" ? body.notificationId.trim() : "";
@@ -57,8 +60,10 @@ export async function PATCH(req: Request) {
   try {
     await markNotificationAsReadByUid(session.user.id, notificationId);
   } catch (error) {
-    if (error instanceof DbNotFoundError) {
-      return NextResponse.json({ error: error.message }, { status: 404 });
+    const response = toDbErrorResponse(error);
+
+    if (response) {
+      return response;
     }
 
     throw error;

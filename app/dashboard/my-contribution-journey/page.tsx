@@ -1,23 +1,13 @@
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth/auth.options";
 import { redirect } from "next/navigation";
+import { isAdminRole } from "@/lib/auth/roles";
+import { requirePagePlatform } from "@/lib/auth/session";
 import MyContributionJourneyTab from "@/features/dashboard/views/contributor-view/components/my-contribution-journey.tab";
-import type { ContributionPlatform } from "@/lib/auth/auth.types";
 
 export default async function MyContributionJourneyPage() {
-  const session = await getServerSession(authOptions);
+  const { session, platform } = await requirePagePlatform();
+  const { role } = session.user;
 
-  if (!session?.user) {
-    redirect("/login");
-  }
-
-  const { role, platform } = session.user;
-
-  if (platform === null) {
-    redirect("/dashboard");
-  }
-
-  if (role === "ADMIN" || role === "SUPER_ADMIN") {
+  if (isAdminRole(role)) {
     redirect("/dashboard/incoming-requests");
   }
 
@@ -25,7 +15,5 @@ export default async function MyContributionJourneyPage() {
     redirect("/dashboard/overview");
   }
 
-  return (
-    <MyContributionJourneyTab platform={platform as ContributionPlatform} />
-  );
+  return <MyContributionJourneyTab platform={platform} />;
 }

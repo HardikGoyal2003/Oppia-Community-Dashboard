@@ -18,13 +18,13 @@ import {
 
 type UserJourneyProgressWrite = Omit<UserJourneyProgressModel, "schemaVersion">;
 
-type ContributorJourneyItemSnapshot = ContributorJourneyChecklistItem & {
+export type ContributorJourneyItemSnapshot = ContributorJourneyChecklistItem & {
   completed: boolean;
   completedAt: string | null;
   locked: boolean;
 };
 
-type ContributorJourneyTaskSnapshot = {
+export type ContributorJourneyTaskSnapshot = {
   id: string;
   items: ContributorJourneyItemSnapshot[];
   title: string;

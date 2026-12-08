@@ -58,6 +58,15 @@ export function readNumberEnv(name: string, fallback: number): number {
 }
 
 /**
+ * Returns whether the application is running in development mode.
+ *
+ * @returns True when NODE_ENV is `development`.
+ */
+export function isDevelopmentMode(): boolean {
+  return readEnv("NODE_ENV") === "development";
+}
+
+/**
  * Returns a required environment variable or throws with a clear message.
  *
  * @param name The environment variable name to resolve.

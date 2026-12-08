@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { ContributionPlatform, UserRole } from "@/lib/auth/auth.types";
 import { getKnownRoleDisplayLabel } from "@/lib/auth/role-display";
-import { ASSIGNABLE_USER_ROLES } from "@/lib/auth/roles";
+import { ASSIGNABLE_USER_ROLES, isSuperAdminRole } from "@/lib/auth/roles";
 import { ANDROID_TEAMS, WEB_TEAMS } from "@/lib/config";
 import { UserUpdateReasonModal } from "../components/user-update-reason-modal";
 import { formatDisplayValue } from "@/lib/utils/display.utils";
@@ -27,11 +27,11 @@ type PendingUpdate = {
 };
 
 function getDisplayRole(role: UserRole): UserRole {
-  return role === "SUPER_ADMIN" ? "ADMIN" : role;
+  return isSuperAdminRole(role) ? "ADMIN" : role;
 }
 
 function isManagedRole(role: UserRole): boolean {
-  return role !== "SUPER_ADMIN";
+  return !isSuperAdminRole(role);
 }
 
 function getTeamsForPlatform(platform: ContributionPlatform | null): string[] {
