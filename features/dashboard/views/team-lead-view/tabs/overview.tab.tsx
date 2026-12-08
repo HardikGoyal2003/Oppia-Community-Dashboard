@@ -2,20 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import {
-  ChartPie,
-  Sparkles,
-  TrendingUp,
-  Users,
-  ListChecks,
-} from "lucide-react";
+import { TrendingUp, Users, ListChecks } from "lucide-react";
 import type { TeamReport, TeamLeadOverviewResponse } from "../overview.types";
 import {
   getCurrentUnansweredIssuesCount,
   getStatusSummary,
   getStatusVariant,
 } from "../overview.utils";
-import { TeamGfiSummary } from "@/features/dashboard/shared/gfi/team-gfi-summary";
 import { TeamOverviewUnansweredIssuesChart } from "../components/team-overview-unanswered-issues-chart";
 import { OverviewSkeleton } from "../components/overview-skeleton";
 import { ErrorFallback } from "../components/error-fallback";
@@ -89,7 +82,6 @@ export default function TeamLeadOverviewTab() {
   }
 
   const currentUnansweredIssues = getCurrentUnansweredIssuesCount(report);
-  const totalGfis = report.gfiCount;
   const activeActionItems = getActiveActionItems(actionItems);
 
   const unresolvedActionCount = actionItemsLoading
@@ -108,13 +100,6 @@ export default function TeamLeadOverviewTab() {
       : null;
 
   const statCards = [
-    {
-      icon: Sparkles,
-      label: "Open GFIs",
-      value: totalGfis,
-      description: "Starter-issue pool from the latest daily sync.",
-      trend: null,
-    },
     {
       icon: TrendingUp,
       label: "7-Day Performance",
@@ -135,8 +120,7 @@ export default function TeamLeadOverviewTab() {
       icon: ListChecks,
       label: "Action Items",
       value: unresolvedActionCount,
-      description:
-        "Priority follow-ups based on backlog, GFI coverage, and staffing.",
+      description: "Priority follow-ups based on backlog and staffing.",
       trend: null,
     },
   ];
@@ -167,32 +151,7 @@ export default function TeamLeadOverviewTab() {
       </div>
 
       {/* Charts Section */}
-      <div className="grid gap-6 xl:grid-cols-[1fr_1.1fr]">
-        {/* GFI Count Card */}
-        <div className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <div className="border-b border-slate-100 bg-gradient-to-r from-white to-slate-50/80 px-6 py-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100">
-                  <ChartPie className="h-4 w-4 shrink-0 text-slate-600" />
-                </div>
-                <h2 className="text-sm font-semibold text-slate-900">
-                  GFI Count
-                </h2>
-              </div>
-              <span className="shrink-0 text-xs font-medium text-slate-500">
-                {totalGfis} total
-              </span>
-            </div>
-          </div>
-          <div className="px-5 py-5">
-            <TeamGfiSummary
-              gfiCount={report.gfiCount}
-              platform={report.platform}
-            />
-          </div>
-        </div>
-
+      <div className="grid gap-6">
         {/* Unanswered Issues Over Time Card */}
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
           <div className="border-b border-slate-100 bg-gradient-to-r from-white to-slate-50/80 px-6 py-4">

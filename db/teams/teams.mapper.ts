@@ -6,10 +6,7 @@ import {
   normalizeTimestamp,
   toFirestoreTimestamp,
 } from "@/db/utils/timestamp.utils";
-import {
-  assertNonEmptyString,
-  assertNonNegativeNumber,
-} from "@/db/utils/validation.utils";
+import { assertNonEmptyString } from "@/db/utils/validation.utils";
 import {
   SCHEMA_KEYS,
   getCurrentSchemaVersion,
@@ -105,11 +102,6 @@ function assertFirestoreTeam(
 
   assertFirestoreTeamLeads(team.leads);
   assertFirestoreTeamMembers(team.members);
-  assertNonNegativeNumber(
-    "gfiCount",
-    team.gfiCount,
-    "gfiCount must be a non-negative number.",
-  );
 
   assertTimestamp("Team", "lastUpdated", team.lastUpdated);
 }
@@ -127,7 +119,6 @@ export function normalizeTeamDocument(
   assertFirestoreTeam(migratedTeam);
 
   return {
-    gfiCount: migratedTeam.gfiCount,
     lastUpdated: normalizeTimestamp(migratedTeam.lastUpdated),
     leads: migratedTeam.leads.map((lead) => ({
       role: lead.role,
@@ -156,7 +147,6 @@ export function serializeTeam(
   },
 ): FirestoreTeam {
   return {
-    gfiCount: team.gfiCount,
     leads: team.leads.map((lead) => ({
       role: lead.role,
       uid: lead.uid,

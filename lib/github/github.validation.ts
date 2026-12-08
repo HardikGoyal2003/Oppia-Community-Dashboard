@@ -1,7 +1,6 @@
 import { LibInvalidStateError } from "@/lib/lib.errors";
 import type {
   GitHubDiscussionNode,
-  GitHubGoodFirstIssueNode,
   GitHubIssueNode,
   GitHubUser,
 } from "./github.types";
@@ -267,10 +266,6 @@ type GitHubIssueProjectNode = {
   title: string;
 };
 
-type GitHubLabelNode = {
-  name: string;
-};
-
 /**
  * Validates a comment node on an issue.
  *
@@ -306,18 +301,6 @@ function parseProjectNode(
 }
 
 /**
- * Validates a label node attached to an issue.
- *
- * @param value The value to validate.
- * @param context A description of where the value came from.
- * @returns The validated label node.
- */
-function parseLabelNode(value: JsonValue, context: string): GitHubLabelNode {
-  const record = expectRecord(value, context);
-  return { name: expectString(record, "name", context) };
-}
-
-/**
  * Validates a raw GitHub issue node from the GraphQL API.
  *
  * @param value The value to validate.
@@ -339,36 +322,6 @@ export function parseGitHubIssueNode(
       record.comments,
       `${context}.comments`,
       parseIssueCommentNode,
-    ),
-    projectsV2: parseNodesConnection(
-      record.projectsV2,
-      `${context}.projectsV2`,
-      parseProjectNode,
-    ),
-  };
-}
-
-/**
- * Validates a raw good-first-issue node from the GraphQL search API.
- *
- * @param value The value to validate.
- * @param context A description of where the value came from.
- * @returns The validated good-first-issue node.
- */
-export function parseGitHubGoodFirstIssueNode(
-  value: JsonValue,
-  context: string,
-): GitHubGoodFirstIssueNode {
-  const record = expectRecord(value, context);
-
-  return {
-    number: expectNumber(record, "number", context),
-    title: expectString(record, "title", context),
-    url: expectString(record, "url", context),
-    labels: parseNodesConnection(
-      record.labels,
-      `${context}.labels`,
-      parseLabelNode,
     ),
     projectsV2: parseNodesConnection(
       record.projectsV2,

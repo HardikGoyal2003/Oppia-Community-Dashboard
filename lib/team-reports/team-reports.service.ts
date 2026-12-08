@@ -14,9 +14,6 @@ import {
 import { getDiscussionMetricHistory } from "@/lib/discussion-metrics/discussion-metrics.service";
 import { getIstDateKeyDaysAgo } from "@/lib/utils/date.utils";
 
-/** Healthy pool size that each team should keep open for new contributors. */
-const MINIMUM_GFI_POOL_SIZE = 15;
-
 /** Unanswered discussions at or above this count are escalated to high priority. */
 const HIGH_PRIORITY_DISCUSSION_COUNT = 3;
 
@@ -96,7 +93,7 @@ function getUnregisteredMembersNextStep(
 }
 
 /**
- * Derives recommended next steps for a team report based on staffing, GFI coverage, and trend data.
+ * Derives recommended next steps for a team report based on staffing and trend data.
  *
  * @param team The report to evaluate.
  * @param unansweredDiscussionsCount The latest unanswered-discussion count for the team's platform.
@@ -109,7 +106,6 @@ function getNextSteps(
   unregisteredMembers: UnregisteredMemberRecord[],
 ): TeamReportNextStep[] {
   const nextSteps: TeamReportNextStep[] = [];
-  const totalGfiCount = team.gfiCount;
   const teamLeadCount = team.leads.filter(
     (lead) => lead.role === "TEAM_LEAD",
   ).length;
@@ -170,18 +166,6 @@ function getNextSteps(
       priority: "medium",
       reason:
         "A trainee lead helps build a stronger lead pipeline and reduces risk if the current leads become unavailable.",
-    });
-  }
-
-  if (totalGfiCount < MINIMUM_GFI_POOL_SIZE) {
-    const countNeeded = MINIMUM_GFI_POOL_SIZE - totalGfiCount;
-
-    nextSteps.push({
-      ruleKey: "gfi-shortfall",
-      message: `Add ${countNeeded} more GFI${countNeeded === 1 ? "" : "s"}.`,
-      priority: "high",
-      reason:
-        "Each team should keep a healthy pool of good first issues so new contributors can consistently find starter work.",
     });
   }
 

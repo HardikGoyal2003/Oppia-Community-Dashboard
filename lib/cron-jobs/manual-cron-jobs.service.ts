@@ -30,7 +30,7 @@ const CRON_JOBS: CronJobDefinition[] = [
     key: "sync_team_data",
     name: "Sync Team Data",
     description:
-      "Fetch open unassigned good first issues from GitHub, refresh team leads and members, and update each team's gfiCount.",
+      "Refresh team leads, team members, and team metadata from the users collection.",
   },
   {
     key: "sync_org_meta",
@@ -149,8 +149,6 @@ export async function runCronJob(jobKey: string): Promise<CronJobRunResult> {
           "Cron job completed.",
           `Captured at: ${finishedAt.toLocaleString("en-IN")}.`,
           `Updated teams: ${result.updatedTeamsCount}.`,
-          `Total GFI issues scanned: ${result.totalIssuesCount}.`,
-          `Skipped issues: ${result.skippedIssuesCount}.`,
         ].join("\n"),
       };
     }

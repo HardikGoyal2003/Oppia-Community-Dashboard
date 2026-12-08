@@ -1,5 +1,8 @@
+import { FieldValue } from "firebase-admin/firestore";
 import { DbNotFoundError } from "@/db/db.errors";
 import { fetchGitHubRateLimit } from "@/lib/github/github.rate-limit";
+import { DB_PATHS } from "@/db/db-paths";
+import { getAdminFirestore } from "@/lib/firebase/firebase-admin";
 import {
   createDataJobRun,
   getDataJobRunById,
@@ -313,6 +316,40 @@ async function repairReviewerAnalyticsJob(
   };
 }
 
+/**
+ * Removes obsolete fields from team documents left behind by removed features.
+ *
+ * @param _context The data-job execution context.
+ * @returns A summary of the cleanup result.
+ */
+async function cleanLegacyTeamFieldsJob(
+  _context: DataJobHandlerContext,
+): Promise<DataJobResult> {
+  const db = getAdminFirestore();
+  const snapshot = await db.collection(DB_PATHS.TEAMS.COLLECTION).get();
+
+  let updatedTeams = 0;
+
+  for (const doc of snapshot.docs) {
+    const data = doc.data();
+    const hasObsoleteFields = "gfiCount" in data || "gfiCounts" in data;
+
+    if (!hasObsoleteFields) {
+      continue;
+    }
+
+    await doc.ref.update({
+      gfiCount: FieldValue.delete(),
+      gfiCounts: FieldValue.delete(),
+    });
+    updatedTeams += 1;
+  }
+
+  return {
+    summary: `Cleaned obsolete fields from ${updatedTeams} team document(s).`,
+  };
+}
+
 const DATA_JOB_REGISTRY: RegisteredDataJob[] = [
   {
     key: "backfill_review_cycles",
@@ -331,6 +368,15 @@ const DATA_JOB_REGISTRY: RegisteredDataJob[] = [
     kind: "MIGRATION",
     supportsDryRun: false,
     handler: repairReviewerAnalyticsJob,
+  },
+  {
+    key: "clean_legacy_team_fields",
+    name: "Clean Legacy Team Fields",
+    description:
+      "Removes obsolete fields (gfiCount, gfiCounts) from team documents in Firestore.",
+    kind: "MIGRATION",
+    supportsDryRun: false,
+    handler: cleanLegacyTeamFieldsJob,
   },
 ];
 

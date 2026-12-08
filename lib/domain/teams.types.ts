@@ -15,7 +15,6 @@ export type TeamMember = {
 };
 
 export type TeamModel = SchemaVersioned & {
-  gfiCount: number;
   lastUpdated: Date;
   leads: TeamLead[];
   members: TeamMember[];
