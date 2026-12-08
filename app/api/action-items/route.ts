@@ -16,7 +16,8 @@ function canViewAllActionItems(role: string): boolean {
 
 /**
  * Returns the tracked action items for the caller's scope, syncing them from
- * the latest team reports first so the dashboard always reflects current data.
+ * the latest team reports first and merging in overdue job requests, so the
+ * dashboard and team reports always reflect current data.
  */
 export async function GET(req: Request) {
   const session = await getServerSession(authOptions);

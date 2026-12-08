@@ -40,3 +40,10 @@ export const JOB_REQUEST_SHEET_SOURCE: JobRequestSheetSource = Object.freeze({
   gid: "948463314",
   sheetId: "1Wegd0rZhVOm3Q3VCIw0xMbLC7IWtRyrEahiPn61Fhoo",
 });
+
+/**
+ * Rule key used by dashboard action items that represent an overdue job
+ * request. Shared by the action-item service and the UI so job items can be
+ * recognized and linked back to the sheet.
+ */
+export const JOB_REQUEST_ACTION_ITEM_RULE_KEY = "job-request";

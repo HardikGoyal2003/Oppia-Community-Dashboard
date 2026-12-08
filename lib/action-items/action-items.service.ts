@@ -12,6 +12,7 @@ import {
   TEAM_DEFINITIONS_BY_ID,
   TEAM_DEFINITIONS_BY_KEY,
 } from "@/lib/domain/team-definitions";
+import { getOverdueJobActionItems } from "@/lib/job-requests/job-request-action-items.service";
 import { getTeamReportsSnapshot } from "@/lib/team-reports/team-reports.service";
 
 /**
@@ -163,19 +164,24 @@ export function compareActionItemsForDisplay(
 }
 
 /**
- * Syncs action items and returns the items visible for the requested scope.
+ * Syncs the persisted action items and returns everything visible for the
+ * requested scope. Overdue job requests are merged in as transient action
+ * items so team leads see them in the dashboard and team reports alongside the
+ * rule-derived items; they are not persisted, so the weekly digest still
+ * renders jobs in its own section.
  *
  * @param scope The requested action-item scope.
- * @returns The synced and sorted action items for the scope.
+ * @returns The synced, merged, and sorted action items for the scope.
  */
 export async function getSyncedActionItems(scope: {
   teamId?: string | null;
 }): Promise<ActionItemModel[]> {
   await syncActionItems();
 
-  const items = scope.teamId
-    ? await getActionItemsByTeamId(scope.teamId)
-    : await getActionItems();
+  const [items, jobItems] = await Promise.all([
+    scope.teamId ? getActionItemsByTeamId(scope.teamId) : getActionItems(),
+    getOverdueJobActionItems({ teamId: scope.teamId }),
+  ]);
 
-  return items.sort(compareActionItemsForDisplay);
+  return [...items, ...jobItems].sort(compareActionItemsForDisplay);
 }
