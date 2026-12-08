@@ -16,6 +16,8 @@ export type WeeklyDigestJob = {
   submitter: string;
   /** Full days the request has been waiting; null when unknown. */
   waitingDays: number | null;
+  /** Whether the request has been waiting long enough to be overdue. */
+  isOverdue: boolean;
   prUrl: string;
   docUrl: string;
 };
@@ -121,17 +123,23 @@ function formatCountLabel(
 }
 
 /**
- * Describes how long a pending job has been waiting.
+ * Describes how long a pending job has been waiting, flagging it when overdue.
  *
  * @param waitingDays Full days waited, or null when the submission time is unknown.
+ * @param isOverdue Whether the request has crossed the overdue threshold.
  * @returns The waiting label used in the digest.
  */
-function formatWaitingLabel(waitingDays: number | null): string {
+function formatWaitingLabel(
+  waitingDays: number | null,
+  isOverdue: boolean,
+): string {
   if (waitingDays === null) {
     return "waiting time unavailable";
   }
 
-  return `waiting ${formatCountLabel(waitingDays, "day", "days")}`;
+  const label = `waiting ${formatCountLabel(waitingDays, "day", "days")}`;
+
+  return isOverdue ? `${label} — OVERDUE` : label;
 }
 
 /**
@@ -269,7 +277,7 @@ export function buildWeeklyActionItemsDigest(
       const safePrUrl = getSafeHttpUrl(job.prUrl);
       const safeDocUrl = getSafeHttpUrl(job.docUrl);
       const details = [
-        formatWaitingLabel(job.waitingDays),
+        formatWaitingLabel(job.waitingDays, job.isOverdue),
         safePrUrl ? `PR: ${safePrUrl}` : "",
         safeDocUrl ? `Instructions: ${safeDocUrl}` : "",
       ].filter(Boolean);
@@ -315,8 +323,13 @@ export function buildWeeklyActionItemsDigest(
     .map((job) => {
       const safePrUrl = getSafeHttpUrl(job.prUrl);
       const safeDocUrl = getSafeHttpUrl(job.docUrl);
+      const waitingLabel = escapeHtml(
+        formatWaitingLabel(job.waitingDays, job.isOverdue),
+      );
       const details = [
-        `<span style="color:#64748b;">${escapeHtml(formatWaitingLabel(job.waitingDays))}</span>`,
+        job.isOverdue
+          ? `<strong style="color:#dc2626;">${waitingLabel}</strong>`
+          : `<span style="color:#64748b;">${waitingLabel}</span>`,
         safePrUrl ? `<a href="${escapeHtml(safePrUrl)}">PR</a>` : "",
         safeDocUrl
           ? `<a href="${escapeHtml(safeDocUrl)}">Instructions</a>`

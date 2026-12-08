@@ -9,11 +9,11 @@ import type { ServerJobRequest } from "@/lib/domain/job-requests.types";
 const FETCH_TIMEOUT_MS = 15_000;
 
 /**
- * Minimum full days a pending request must have been waiting before the digest
- * nudges its team. Freshly submitted requests are given time to be picked up
- * normally, so they are held back until they cross this cutoff.
+ * Age at which a pending request is flagged as overdue in the digest. Requests
+ * at or past this many full days are still included; they are just marked so
+ * teams can see what has been waiting too long.
  */
-export const JOB_REQUEST_MIN_WAITING_DAYS = 2;
+export const JOB_REQUEST_OVERDUE_AFTER_DAYS = 2;
 
 /** Milliseconds in one day, used for waiting-time math. */
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -242,6 +242,7 @@ function mapJobRequestRow(
   const teamValue = getCell(row, indexes.team);
   const rawSubmittedAt = getCell(row, indexes.submittedAt);
   const submittedAt = parseSheetTimestamp(rawSubmittedAt);
+  const waitingDays = getWaitingDays(submittedAt, now);
 
   return {
     teamKey: resolveJobRequestTeamKey(teamValue),
@@ -251,36 +252,28 @@ function mapJobRequestRow(
     prUrl: getCell(row, indexes.prUrl),
     docUrl: getCell(row, indexes.docUrl),
     submittedAt: submittedAt?.toISOString() ?? rawSubmittedAt,
-    waitingDays: getWaitingDays(submittedAt, now),
+    waitingDays,
+    isOverdue:
+      waitingDays !== null && waitingDays >= JOB_REQUEST_OVERDUE_AFTER_DAYS,
     submitter: getCell(row, indexes.submitter),
   };
 }
 
 /**
- * Checks whether a job request still needs attention. Completed rows are
- * excluded, and so are rows that have not yet been waiting for the cutoff
- * period. Rows with an unknown submission time are kept rather than silently
- * dropped.
+ * Checks whether a job request still needs attention.
  *
  * @param request The job request to inspect.
- * @returns True when the request has jobs, is not complete, and is old enough.
+ * @returns True when the request has jobs and is not marked complete.
  */
 function isPendingJobRequest(request: ServerJobRequest): boolean {
-  if (COMPLETED_STATUS_PATTERN.test(request.status)) {
-    return false;
-  }
-
-  return (
-    request.waitingDays === null ||
-    request.waitingDays >= JOB_REQUEST_MIN_WAITING_DAYS
-  );
+  return !COMPLETED_STATUS_PATTERN.test(request.status);
 }
 
 /**
  * Fetches the pending job and server-action requests from the public tracking
- * sheet. Completed rows and rows that have not yet crossed the waiting cutoff
- * are filtered out so the digest only nudges teams about work that is still
- * open and has been waiting long enough.
+ * sheet. Completed rows are filtered out so the digest only nudges teams about
+ * work that is still open; every open request is returned, with its age so the
+ * digest can flag older ones as overdue.
  *
  * @returns The pending requests in sheet order.
  */

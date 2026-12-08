@@ -46,6 +46,7 @@ type DigestChannelOutcome = {
 type DigestJobRequestSummary = {
   pendingCount: number;
   unmatchedTeamCount: number;
+  overdueCount: number;
   error: string | null;
 };
 
@@ -153,6 +154,7 @@ async function loadPendingJobRequests(): Promise<{
       summary: {
         pendingCount: result.pendingCount,
         unmatchedTeamCount: result.unmatchedTeamCount,
+        overdueCount: result.overdueCount,
         error: null,
       },
     };
@@ -162,6 +164,7 @@ async function loadPendingJobRequests(): Promise<{
       summary: {
         pendingCount: 0,
         unmatchedTeamCount: 0,
+        overdueCount: 0,
         error:
           error instanceof Error
             ? error.message
@@ -259,6 +262,7 @@ export async function sendWeeklyActionItemDigest(
     const digestJobs: WeeklyDigestJob[] = teamJobs.map((job) => ({
       submitter: job.submitter,
       waitingDays: job.waitingDays,
+      isOverdue: job.isOverdue,
       prUrl: job.prUrl,
       docUrl: job.docUrl,
     }));

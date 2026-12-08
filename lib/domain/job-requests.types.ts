@@ -19,6 +19,8 @@ export type ServerJobRequest = {
   submittedAt: string;
   /** Full days the request has been waiting when it was read; null if unknown. */
   waitingDays: number | null;
+  /** Whether the request has been waiting long enough to be flagged overdue. */
+  isOverdue: boolean;
   /** Name of the person who submitted the request. */
   submitter: string;
 };

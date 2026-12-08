@@ -66,7 +66,7 @@ const CRON_JOBS: CronJobDefinition[] = [
     key: "send_action_item_digest",
     name: "Send Action Items Digest",
     description:
-      "Sync action items, read pending server job requests for each team from the shared sheet, and send the weekly digest to each team's leads.",
+      "Sync action items, read server job requests that have been waiting too long for each team from the shared sheet, and send the weekly digest to each team's leads.",
   },
 ];
 
@@ -258,7 +258,7 @@ export async function runCronJob(jobKey: string): Promise<CronJobRunResult> {
           `Digest period (week starting): ${result.periodKey}.`,
           `Teams with active items or jobs: ${result.teamsConsidered}.`,
           `Teams notified: ${result.teamsNotified}.`,
-          `Pending job requests: ${result.jobRequests.pendingCount} (${result.jobRequests.unmatchedTeamCount} without a matching team).`,
+          `Pending job requests: ${result.jobRequests.pendingCount} open, ${result.jobRequests.overdueCount} overdue and included (${result.jobRequests.unmatchedTeamCount} without a matching team).`,
           ...(result.jobRequests.error
             ? [`Job request sheet error: ${result.jobRequests.error}`]
             : []),
