@@ -12,6 +12,7 @@ const EXCLUDED_SLUGS = new Set([
   "foundation-website-team",
   "web-welfare-team",
   "server-admins-team",
+  "oppia-good-first-issue-labelers",
   "web-tech-leads",
   "lace-team-leads",
   "leap-team-leads",
