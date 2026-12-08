@@ -1,62 +1,14 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import type { Session } from "next-auth";
-import { authOptions } from "@/lib/auth/auth.options";
-import type { ContributionPlatform } from "@/lib/auth/auth.types";
+import { requirePlatform } from "@/lib/auth/session";
 import {
   getContributorJourneySnapshotByUid,
   markContributorJourneyManualItemCompletedByUid,
 } from "@/lib/contributor-journey/contributor-journey.service";
-import {
-  DbInvalidStateError,
-  DbNotFoundError,
-  DbValidationError,
-} from "@/lib/errors";
+import { toDbErrorResponse } from "@/lib/api/error-response";
 
 type ContributorJourneyPatchBody = {
   itemId: string;
 };
-
-type AuthorizedJourneyContext =
-  | {
-      platform: ContributionPlatform;
-      response: null;
-      userId: string;
-    }
-  | {
-      platform: null;
-      response: NextResponse<{ error: string }>;
-      userId: null;
-    };
-
-function getAuthorizedPlatform(
-  session: Session | null,
-): AuthorizedJourneyContext {
-  if (!session?.user?.id || session.invalidUser) {
-    return {
-      platform: null,
-      response: NextResponse.json({ error: "Unauthorized" }, { status: 403 }),
-      userId: null,
-    };
-  }
-
-  if (!session.user.platform) {
-    return {
-      platform: null,
-      response: NextResponse.json(
-        { error: "No contribution platform found for the current user." },
-        { status: 400 },
-      ),
-      userId: null,
-    };
-  }
-
-  return {
-    platform: session.user.platform,
-    response: null,
-    userId: session.user.id,
-  };
-}
 
 /**
  * Returns the persisted contributor journey progress merged with roadmap config.
@@ -64,14 +16,17 @@ function getAuthorizedPlatform(
  * @returns The current contributor journey snapshot for the signed-in user.
  */
 export async function GET() {
-  const session = await getServerSession(authOptions);
-  const { response, platform, userId } = getAuthorizedPlatform(session);
+  const auth = await requirePlatform();
 
-  if (response) {
-    return response;
+  if (auth.response) {
+    return auth.response;
   }
 
-  const snapshot = await getContributorJourneySnapshotByUid(userId, platform);
+  const { session, platform } = auth;
+  const snapshot = await getContributorJourneySnapshotByUid(
+    session.user.id,
+    platform,
+  );
   return NextResponse.json(snapshot);
 }
 
@@ -82,13 +37,13 @@ export async function GET() {
  * @returns The updated contributor journey snapshot.
  */
 export async function PATCH(req: Request) {
-  const session = await getServerSession(authOptions);
-  const { response, platform, userId } = getAuthorizedPlatform(session);
+  const auth = await requirePlatform();
 
-  if (response) {
-    return response;
+  if (auth.response) {
+    return auth.response;
   }
 
+  const { session, platform } = auth;
   const body = (await req
     .json()
     .catch(() => null)) as ContributorJourneyPatchBody | null;
@@ -101,29 +56,23 @@ export async function PATCH(req: Request) {
 
   try {
     const progress = await markContributorJourneyManualItemCompletedByUid(
-      userId,
+      session.user.id,
       platform,
       itemId,
     );
     const snapshot = await getContributorJourneySnapshotByUid(
-      userId,
+      session.user.id,
       platform,
       progress,
     );
     return NextResponse.json(snapshot);
-  } catch (err) {
-    if (err instanceof DbValidationError) {
-      return NextResponse.json({ error: err.message }, { status: 400 });
+  } catch (error) {
+    const response = toDbErrorResponse(error);
+
+    if (response) {
+      return response;
     }
 
-    if (err instanceof DbInvalidStateError) {
-      return NextResponse.json({ error: err.message }, { status: 409 });
-    }
-
-    if (err instanceof DbNotFoundError) {
-      return NextResponse.json({ error: err.message }, { status: 404 });
-    }
-
-    throw err;
+    throw error;
   }
 }

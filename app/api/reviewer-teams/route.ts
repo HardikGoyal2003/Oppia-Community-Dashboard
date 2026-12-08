@@ -1,20 +1,15 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth/auth.options";
+import { requireAdmin } from "@/lib/auth/session";
 import {
   ReviewerTeamsDataNotFoundError,
   getReviewerTeamsDashboard,
 } from "@/lib/reviewer-teams/reviewer-teams-dashboard.service";
 
-function canViewReviewerTeams(role: string | undefined): boolean {
-  return role === "ADMIN" || role === "SUPER_ADMIN";
-}
-
 export async function GET() {
-  const session = await getServerSession(authOptions);
+  const auth = await requireAdmin();
 
-  if (!session || !session.user || !canViewReviewerTeams(session.user.role)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+  if (auth.response) {
+    return auth.response;
   }
 
   try {

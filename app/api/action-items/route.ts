@@ -1,18 +1,11 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth/auth.options";
+import { toDbErrorResponse } from "@/lib/api/error-response";
+import { isAdminRole, isTeamLeadRole } from "@/lib/auth/roles";
+import { requireSession } from "@/lib/auth/session";
 import {
   getSyncedActionItems,
   getTeamIdForKey,
 } from "@/lib/action-items/action-items.service";
-
-function canManageOwnTeamActionItems(role: string): boolean {
-  return role === "TEAM_LEAD" || role === "LEAD_TRAINEE";
-}
-
-function canViewAllActionItems(role: string): boolean {
-  return role === "ADMIN" || role === "SUPER_ADMIN";
-}
 
 /**
  * Returns the tracked action items for the caller's scope, syncing them from
@@ -20,32 +13,32 @@ function canViewAllActionItems(role: string): boolean {
  * dashboard and team reports always reflect current data.
  */
 export async function GET(req: Request) {
-  const session = await getServerSession(authOptions);
+  const auth = await requireSession();
 
-  if (!session || !session.user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+  if (auth.response) {
+    return auth.response;
   }
 
-  const { role, team } = session.user;
-  const isLead = canManageOwnTeamActionItems(role);
-  const isAdmin = canViewAllActionItems(role);
+  const { role, team } = auth.session.user;
+  const isLead = isTeamLeadRole(role);
+  const isAdmin = isAdminRole(role);
 
   if (!isLead && !isAdmin) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
-  }
-
-  if (isLead && !team) {
-    return NextResponse.json(
-      { error: "You are not assigned to any team." },
-      { status: 400 },
-    );
   }
 
   try {
     let teamId: string | null | undefined;
 
     if (isLead) {
-      teamId = getTeamIdForKey(team!);
+      if (!team) {
+        return NextResponse.json(
+          { error: "You are not assigned to any team." },
+          { status: 400 },
+        );
+      }
+
+      teamId = getTeamIdForKey(team);
       if (!teamId) {
         return NextResponse.json({ error: "Unknown team." }, { status: 400 });
       }
@@ -66,15 +59,12 @@ export async function GET(req: Request) {
       count: items.length,
     });
   } catch (error) {
-    console.error("Failed to fetch action items:", error);
-    return NextResponse.json(
-      {
-        error:
-          error instanceof Error
-            ? error.message
-            : "Failed to fetch action items.",
-      },
-      { status: 500 },
-    );
+    const response = toDbErrorResponse(error);
+
+    if (response) {
+      return response;
+    }
+
+    throw error;
   }
 }

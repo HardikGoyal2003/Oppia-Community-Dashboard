@@ -10,6 +10,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import type { ContributionPlatform } from "@/lib/auth/auth.types";
+import type { ContributorJourneySnapshot } from "@/lib/contributor-journey/contributor-journey.service";
 import {
   CONTRIBUTOR_JOURNEY_CONTENT,
   type ContributorJourneyChecklistItem,
@@ -23,27 +24,10 @@ import JourneyVerificationDialog from "./journey-verification-dialog";
 import MyContributionJourneyIssueFinder from "./my-contribution-journey-issue-finder";
 import MyContributionJourneyProgressHero from "./my-contribution-journey-progress-hero";
 
-type ContributorJourneyItemSnapshot = ContributorJourneyChecklistItem & {
-  completed: boolean;
-  completedAt: string | null;
-  locked: boolean;
-};
-
-type ContributorJourneyTaskSnapshot = {
-  id: string;
-  items: ContributorJourneyItemSnapshot[];
-  title: string;
-};
-
-type ContributorJourneyResponse = {
-  progress: {
-    completedManualCount: number;
-    completedRequiredCount: number;
-    totalManualCount: number;
-    totalRequiredCount: number;
-  };
-  tasks: ContributorJourneyTaskSnapshot[];
-};
+type ContributorJourneyResponse = Omit<
+  ContributorJourneySnapshot,
+  "rawProgress"
+>;
 
 type ApiErrorResponse = {
   error?: string;

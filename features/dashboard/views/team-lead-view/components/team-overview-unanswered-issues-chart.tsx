@@ -12,7 +12,8 @@ import {
 } from "recharts";
 import { TrendingUp } from "lucide-react";
 import type { TeamReport } from "../overview.types";
-import { CHART_GRADIENT_ID, formatChartTickLabel } from "../overview.utils";
+import { CHART_GRADIENT_ID } from "../overview.utils";
+import { formatChartTickLabel } from "@/lib/utils/chart.utils";
 import { TeamOverviewChartTooltip } from "./team-overview-chart-tooltip";
 
 export function TeamOverviewUnansweredIssuesChart({

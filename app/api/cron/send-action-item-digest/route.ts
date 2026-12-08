@@ -1,17 +1,6 @@
 import { NextResponse } from "next/server";
-import { readEnv } from "@/lib/config/server";
+import { isAuthorizedCronRequest } from "@/lib/auth/cron";
 import { sendWeeklyActionItemDigest } from "@/lib/notifications/action-item-digest.service";
-
-function isAuthorizedCronRequest(req: Request): boolean {
-  const cronSecret = readEnv("CRON_SECRET");
-
-  if (!cronSecret) {
-    return false;
-  }
-
-  const authorization = req.headers.get("authorization");
-  return authorization === `Bearer ${cronSecret}`;
-}
 
 /**
  * Sends the weekly digest of action items and team job requests to team leads.

@@ -21,14 +21,11 @@ import type {
   CronJobDefinition,
   CronJobRunResult,
 } from "@/lib/domain/cron-jobs.types";
+import { formatDateTimeLabel } from "@/lib/utils/date.utils";
 
 type CronJobsResponse = {
   jobs: CronJobDefinition[];
 };
-
-function formatTimestamp(value: string | Date): string {
-  return new Date(value).toLocaleString("en-IN");
-}
 
 export function CronJobsPanel() {
   const [jobs, setJobs] = useState<CronJobDefinition[]>([]);
@@ -263,7 +260,7 @@ export function CronJobsPanel() {
                     Started
                   </p>
                   <p className="mt-1 text-sm text-slate-900">
-                    {formatTimestamp(selectedRun.startedAt)}
+                    {formatDateTimeLabel(selectedRun.startedAt)}
                   </p>
                 </div>
                 <div>
@@ -271,7 +268,7 @@ export function CronJobsPanel() {
                     Finished
                   </p>
                   <p className="mt-1 text-sm text-slate-900">
-                    {formatTimestamp(selectedRun.finishedAt)}
+                    {formatDateTimeLabel(selectedRun.finishedAt)}
                   </p>
                 </div>
               </div>

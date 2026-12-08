@@ -3,7 +3,11 @@
 import { useEffect, useState } from "react";
 import { ContributionPlatform, UserRole } from "@/lib/auth/auth.types";
 import { getKnownRoleDisplayLabel } from "@/lib/auth/role-display";
-import { TEAM_LEAD_ASSIGNABLE_ROLES } from "@/lib/auth/roles";
+import {
+  TEAM_LEAD_ASSIGNABLE_ROLES,
+  isAdminRole,
+  isSuperAdminRole,
+} from "@/lib/auth/roles";
 import { UserUpdateReasonModal } from "../../tech-lead-view/components/user-update-reason-modal";
 
 type TeamMember = {
@@ -24,11 +28,11 @@ type PendingUpdate = {
 };
 
 function getDisplayRole(role: UserRole): UserRole {
-  return role === "SUPER_ADMIN" ? "ADMIN" : role;
+  return isSuperAdminRole(role) ? "ADMIN" : role;
 }
 
 function isManagedRole(role: UserRole): boolean {
-  return role !== "SUPER_ADMIN" && role !== "ADMIN" && role !== "TEAM_LEAD";
+  return role !== "TEAM_LEAD" && !isSuperAdminRole(role) && !isAdminRole(role);
 }
 
 export function TeamMembersTab() {

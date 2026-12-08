@@ -24,7 +24,6 @@
     "*.{json,md,css,scss,html,yml,yaml}": "prettier --write"
   },
   "dependencies": {
-    "@radix-ui/react-tooltip": "^1.2.8",
     "@vercel/analytics": "^1.6.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

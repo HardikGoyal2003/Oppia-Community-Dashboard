@@ -5,8 +5,10 @@ import {
   isContributionPlatform,
 } from "@/lib/auth/auth.types";
 import {
+  isAdminRole,
   isAssignableUserRole,
   isTeamLeadAssignableRole,
+  isTeamLeadRole,
 } from "@/lib/auth/roles";
 import { Timestamp } from "firebase-admin/firestore";
 import { DbAuthorizationError, DbValidationError } from "../db.errors";
@@ -244,14 +246,14 @@ function assertCanUpdateUserRoleAndTeam(
   role: UserRole,
   team: string | null,
 ): void {
-  if (actor.role === "ADMIN" || actor.role === "SUPER_ADMIN") {
+  if (isAdminRole(actor.role)) {
     if (!isAssignableUserRole(role)) {
       throw new DbValidationError("role", "Invalid payload for user update.");
     }
     return;
   }
 
-  if (actor.role === "TEAM_LEAD" || actor.role === "LEAD_TRAINEE") {
+  if (isTeamLeadRole(actor.role)) {
     if (!actor.team) {
       throw new DbAuthorizationError("You are not assigned to any team.");
     }
@@ -324,10 +326,7 @@ export async function updateUserRoleAndTeamWithNotificationByUid(
 
     assertCanUpdateUserRoleAndTeam(actor, target, role, team);
 
-    const effectiveTeam =
-      actor.role === "TEAM_LEAD" || actor.role === "LEAD_TRAINEE"
-        ? actor.team
-        : team;
+    const effectiveTeam = isTeamLeadRole(actor.role) ? actor.team : team;
 
     tx.update(userDocRef, {
       role,

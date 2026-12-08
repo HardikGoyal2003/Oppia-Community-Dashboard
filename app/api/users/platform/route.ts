@@ -1,36 +1,26 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth/auth.options";
+import { parseContributionPlatform } from "@/lib/auth/auth.types";
+import { requireSession } from "@/lib/auth/session";
+import { toDbErrorResponse } from "@/lib/api/error-response";
 import { updateUserPlatform } from "@/lib/users/users.service";
-import { ContributionPlatform } from "@/lib/auth/auth.types";
-import { DbNotFoundError } from "@/lib/errors";
 
 type PlatformRequestBody = {
   platform?: string | null;
 };
 
-function parsePlatform(
-  value: string | null | undefined,
-): ContributionPlatform | null {
-  if (typeof value !== "string") return null;
-  const trimmed = value.trim().toUpperCase();
-  if (trimmed === "WEB") return "WEB";
-  if (trimmed === "ANDROID") return "ANDROID";
-  return null;
-}
-
 // Allows the logged-in user to set their own contribution platform.
 export async function PATCH(req: Request) {
-  const session = await getServerSession(authOptions);
+  const auth = await requireSession();
 
-  if (!session?.user?.id) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (auth.response) {
+    return auth.response;
   }
 
+  const { session } = auth;
   const body = (await req
     .json()
     .catch(() => null)) as PlatformRequestBody | null;
-  const platform = parsePlatform(body?.platform);
+  const platform = parseContributionPlatform(body?.platform);
 
   if (!platform) {
     return NextResponse.json(
@@ -42,8 +32,10 @@ export async function PATCH(req: Request) {
   try {
     await updateUserPlatform(session.user.id, platform);
   } catch (error) {
-    if (error instanceof DbNotFoundError) {
-      return NextResponse.json({ error: error.message }, { status: 404 });
+    const response = toDbErrorResponse(error);
+
+    if (response) {
+      return response;
     }
 
     throw error;

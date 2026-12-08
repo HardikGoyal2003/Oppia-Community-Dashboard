@@ -42,10 +42,8 @@ export type StatCardData = {
   label: string;
   value: number;
   description?: string;
-  trend: { direction: "up" | "down" | "flat"; delta: number } | null;
   showTrend?: number | null;
   dataPoints?: TeamReport["metrics"];
-  metricCount?: number;
 };
 
 export type StatusSummary = {

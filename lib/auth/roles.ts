@@ -23,6 +23,23 @@ export const ASSIGNABLE_USER_ROLES = [
   "ALUMNI",
 ] as const satisfies readonly UserRole[];
 
+/** Roles that may act across every team and contribution platform. */
+export const ADMIN_ROLES = [
+  "ADMIN",
+  "SUPER_ADMIN",
+] as const satisfies readonly UserRole[];
+
+/** Roles that have super-admin privileges. */
+export const SUPER_ADMIN_ROLES = [
+  "SUPER_ADMIN",
+] as const satisfies readonly UserRole[];
+
+/** Roles that lead a team and may manage its members. */
+export const TEAM_LEAD_ROLES = [
+  "TEAM_LEAD",
+  "LEAD_TRAINEE",
+] as const satisfies readonly UserRole[];
+
 /** Roles a contributor may request through the access-request flow. */
 export const REQUESTABLE_USER_ROLES = [
   "TEAM_MEMBER",
@@ -48,7 +65,19 @@ export const TEAM_LEAD_ASSIGNABLE_ROLES = [
  * @returns True when the value is a valid user role.
  */
 export function isUserRole(role: string): role is UserRole {
-  return USER_ROLES.includes(role as UserRole);
+  return USER_ROLES.some((userRole) => userRole === role);
+}
+
+/**
+ * Returns whether the role is an administrator role.
+ *
+ * @param role The role to check.
+ * @returns True for `ADMIN` and `SUPER_ADMIN`.
+ */
+export function isAdminRole(
+  role: string | null | undefined,
+): role is (typeof ADMIN_ROLES)[number] {
+  return ADMIN_ROLES.some((adminRole) => adminRole === role);
 }
 
 /**
@@ -57,8 +86,33 @@ export function isUserRole(role: string): role is UserRole {
  * @param role The role to check.
  * @returns True only for `SUPER_ADMIN`.
  */
-export function isSuperAdminRole(role: UserRole): boolean {
+export function isSuperAdminRole(
+  role: string | null | undefined,
+): role is (typeof SUPER_ADMIN_ROLES)[number] {
   return role === "SUPER_ADMIN";
+}
+
+/**
+ * Returns whether the role leads a team.
+ *
+ * @param role The role to check.
+ * @returns True for `TEAM_LEAD` and `LEAD_TRAINEE`.
+ */
+export function isTeamLeadRole(
+  role: string | null | undefined,
+): role is (typeof TEAM_LEAD_ROLES)[number] {
+  return TEAM_LEAD_ROLES.some((leadRole) => leadRole === role);
+}
+
+/**
+ * Returns whether the role may inspect a platform other than the one selected
+ * during sign-up.
+ *
+ * @param role The role to check.
+ * @returns True for administrator roles.
+ */
+export function canSelectPlatform(role: string | null | undefined): boolean {
+  return isAdminRole(role);
 }
 
 /**

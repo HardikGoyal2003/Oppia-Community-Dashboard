@@ -1,17 +1,6 @@
 import { NextResponse } from "next/server";
-import { readEnv } from "@/lib/config/server";
+import { isAuthorizedCronRequest } from "@/lib/auth/cron";
 import { captureDailyUnansweredIssueMetrics } from "@/lib/team-metrics/capture-daily-team-metrics.service";
-
-function isAuthorizedCronRequest(req: Request): boolean {
-  const cronSecret = readEnv("CRON_SECRET");
-
-  if (!cronSecret) {
-    return false;
-  }
-
-  const authorization = req.headers.get("authorization");
-  return authorization === `Bearer ${cronSecret}`;
-}
 
 export async function GET(req: Request) {
   if (!isAuthorizedCronRequest(req)) {

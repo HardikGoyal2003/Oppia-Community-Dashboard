@@ -21,6 +21,24 @@ export function isContributionPlatform(
   return CONTRIBUTION_PLATFORMS.some((platform) => platform === value);
 }
 
+/**
+ * Normalizes a raw platform value and returns it when it is supported.
+ *
+ * @param value The raw platform candidate, possibly from a request body or query.
+ * @returns The normalized contribution platform, or null when invalid.
+ */
+export function parseContributionPlatform(
+  value: string | null | undefined,
+): ContributionPlatform | null {
+  if (typeof value !== "string") {
+    return null;
+  }
+
+  const normalized = value.trim().toUpperCase();
+
+  return isContributionPlatform(normalized) ? normalized : null;
+}
+
 export interface Notification extends SchemaVersioned {
   id: string;
   message: string;

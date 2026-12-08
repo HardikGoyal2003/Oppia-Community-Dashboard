@@ -16,7 +16,11 @@ import {
   appendUserNotificationInTransaction,
   updateUserRoleAndTeamWithNotificationInTransaction,
 } from "@/db/users/users.db";
-import { isAssignableUserRole } from "@/lib/auth/roles";
+import {
+  isAdminRole,
+  isAssignableUserRole,
+  isTeamLeadRole,
+} from "@/lib/auth/roles";
 import {
   type FirestoreMemberAccessRequest,
   assertMemberAccessRequestModel,
@@ -193,7 +197,7 @@ function assertCanResolveMemberAccessRequest(
   actor: ResolveMemberAccessRequestActor,
   request: MemberAccessRequestRecord,
 ): void {
-  if (actor.role === "ADMIN" || actor.role === "SUPER_ADMIN") {
+  if (isAdminRole(actor.role)) {
     if (!ADMIN_MANAGEABLE_REQUEST_ROLES.includes(request.role)) {
       throw new DbAuthorizationError(
         "You do not have permission to resolve requests for this role.",
@@ -202,7 +206,7 @@ function assertCanResolveMemberAccessRequest(
     return;
   }
 
-  if (actor.role === "TEAM_LEAD" || actor.role === "LEAD_TRAINEE") {
+  if (isTeamLeadRole(actor.role)) {
     if (!TEAM_LEAD_MANAGEABLE_REQUEST_ROLES.includes(request.role)) {
       throw new DbAuthorizationError(
         "You do not have permission to resolve requests for this role.",

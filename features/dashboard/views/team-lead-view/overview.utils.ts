@@ -33,25 +33,6 @@ export const STAT_CARD_STYLES = [
 
 export const CHART_GRADIENT_ID = "unanswered-issues-gradient";
 
-export function formatChartTickLabel(capturedAtIso: string): string {
-  return new Intl.DateTimeFormat("en-IN", {
-    day: "2-digit",
-    hour: "2-digit",
-    hour12: true,
-    minute: "2-digit",
-    month: "short",
-    timeZone: "Asia/Kolkata",
-  }).format(new Date(capturedAtIso));
-}
-
-export function formatChartTooltipLabel(capturedAtIso: string): string {
-  return new Intl.DateTimeFormat("en-IN", {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: "Asia/Kolkata",
-  }).format(new Date(capturedAtIso));
-}
-
 export function getCurrentUnansweredIssuesCount(report: TeamReport): number {
   return report.metrics.at(-1)?.unansweredIssuesCount ?? 0;
 }

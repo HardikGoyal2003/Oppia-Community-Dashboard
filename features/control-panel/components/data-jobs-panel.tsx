@@ -21,6 +21,7 @@ import type {
   DataJobDefinition,
   DataJobRun,
 } from "@/lib/domain/data-jobs.types";
+import { formatDateTimeLabel } from "@/lib/utils/date.utils";
 
 type DataJobsResponse = {
   jobs: DataJobDefinition[];
@@ -74,14 +75,6 @@ function getResponseErrorMessage<T extends object>(
   }
 
   return `${fallback} (HTTP ${response.status}).`;
-}
-
-function formatTimestamp(value: string | Date | null): string {
-  if (!value) {
-    return "Not finished";
-  }
-
-  return new Date(value).toLocaleString("en-IN");
 }
 
 function getStatusClassName(status: DataJobRun["status"]): string {
@@ -360,8 +353,12 @@ export function DataJobsPanel() {
                       {run.status}
                     </span>
                   </td>
-                  <td className="p-3">{formatTimestamp(run.startedAt)}</td>
-                  <td className="p-3">{formatTimestamp(run.finishedAt)}</td>
+                  <td className="p-3">
+                    {formatDateTimeLabel(run.startedAt, "Not finished")}
+                  </td>
+                  <td className="p-3">
+                    {formatDateTimeLabel(run.finishedAt, "Not finished")}
+                  </td>
                   <td className="p-3">
                     <Button
                       variant="outline"
@@ -416,7 +413,7 @@ export function DataJobsPanel() {
                     Started
                   </p>
                   <p className="mt-1 text-sm text-slate-900">
-                    {formatTimestamp(selectedRun.startedAt)}
+                    {formatDateTimeLabel(selectedRun.startedAt, "Not finished")}
                   </p>
                 </div>
                 <div>
@@ -424,7 +421,10 @@ export function DataJobsPanel() {
                     Finished
                   </p>
                   <p className="mt-1 text-sm text-slate-900">
-                    {formatTimestamp(selectedRun.finishedAt)}
+                    {formatDateTimeLabel(
+                      selectedRun.finishedAt,
+                      "Not finished",
+                    )}
                   </p>
                 </div>
               </div>

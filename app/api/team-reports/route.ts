@@ -1,17 +1,12 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth/auth.options";
+import { requireAdmin } from "@/lib/auth/session";
 import { getTeamReportsSnapshot } from "@/lib/team-reports/team-reports.service";
 
-function canViewTeamReports(role: string | undefined): boolean {
-  return role === "ADMIN" || role === "SUPER_ADMIN";
-}
-
 export async function GET() {
-  const session = await getServerSession(authOptions);
+  const auth = await requireAdmin();
 
-  if (!session || !session.user || !canViewTeamReports(session.user.role)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+  if (auth.response) {
+    return auth.response;
   }
 
   return NextResponse.json(await getTeamReportsSnapshot());

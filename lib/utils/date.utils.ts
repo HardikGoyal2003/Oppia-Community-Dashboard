@@ -134,17 +134,13 @@ export function getIstWeekStartDateKey(date: Date): string {
 }
 
 /**
- * Formats the elapsed time between now and a past timestamp into a compact label.
+ * Formats an elapsed duration into a compact label.
  *
- * @param timestamp The earlier timestamp to compare against the current time.
- * @returns A compact relative duration such as `2d 4h` or `35m`.
+ * @param elapsedMs The elapsed duration in milliseconds.
+ * @returns A compact duration such as `2d 4h`, `35m`, or `2w 3d`.
  */
-export function getElapsedTimeLabel(timestamp: string | Date): string {
-  const targetDate =
-    timestamp instanceof Date ? timestamp : new Date(timestamp);
-  const elapsedMs = Date.now() - targetDate.getTime();
-
-  if (Number.isNaN(targetDate.getTime()) || elapsedMs <= 0) {
+export function formatElapsedDuration(elapsedMs: number): string {
+  if (!Number.isFinite(elapsedMs) || elapsedMs <= 0) {
     return "0m";
   }
 
@@ -178,4 +174,47 @@ export function getElapsedTimeLabel(timestamp: string | Date): string {
   return remainingDays === 0
     ? `${totalWeeks}w`
     : `${totalWeeks}w ${remainingDays}d`;
+}
+
+/**
+ * Formats a duration expressed in hours into a compact label.
+ *
+ * @param hours The duration in hours, or null when unavailable.
+ * @returns A compact duration, or an em dash when unavailable.
+ */
+export function formatHoursDuration(hours: number | null): string {
+  if (hours === null || !Number.isFinite(hours)) {
+    return "—";
+  }
+
+  return formatElapsedDuration(hours * 3_600_000);
+}
+
+/**
+ * Formats the elapsed time between now and a past timestamp into a compact label.
+ *
+ * @param timestamp The earlier timestamp to compare against the current time.
+ * @returns A compact relative duration such as `2d 4h` or `35m`.
+ */
+export function getElapsedTimeLabel(timestamp: DateInput): string {
+  const targetDate = parseDateValue(timestamp);
+
+  if (!targetDate) {
+    return "0m";
+  }
+
+  return formatElapsedDuration(Date.now() - targetDate.getTime());
+}
+
+/**
+ * Formats a date-like value as a localized date and time.
+ *
+ * @param value The value to format.
+ * @param fallback The label to use when the value is missing or invalid.
+ * @returns The localized date and time, or the fallback label.
+ */
+export function formatDateTimeLabel(value: DateInput, fallback = "—"): string {
+  const date = parseDateValue(value);
+
+  return date ? date.toLocaleString("en-IN") : fallback;
 }

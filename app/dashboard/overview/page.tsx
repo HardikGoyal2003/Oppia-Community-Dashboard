@@ -1,23 +1,13 @@
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth/auth.options";
-import { redirect } from "next/navigation";
+import { isAdminRole, isTeamLeadRole } from "@/lib/auth/roles";
+import { requirePagePlatform } from "@/lib/auth/session";
 import TeamLeadOverviewTab from "@/features/dashboard/views/team-lead-view/tabs/overview.tab";
 import { AdminOverviewTab } from "@/features/dashboard/views/tech-lead-view/tabs/overview.tab";
 import { TeamMemberOverviewTab } from "@/features/dashboard/views/team-member-view/tabs/overview.tab";
 import ContributorOverviewWrapper from "@/features/dashboard/views/contributor-view/components/contributor-overview-wrapper";
 
 export default async function OverviewPage() {
-  const session = await getServerSession(authOptions);
-
-  if (!session?.user) {
-    redirect("/login");
-  }
-
-  const { role, platform } = session.user;
-
-  if (platform === null) {
-    redirect("/dashboard");
-  }
+  const { session, platform } = await requirePagePlatform();
+  const { role } = session.user;
 
   if (role === "ALUMNI") {
     return (
@@ -35,11 +25,11 @@ export default async function OverviewPage() {
     );
   }
 
-  if (role === "ADMIN" || role === "SUPER_ADMIN") {
+  if (isAdminRole(role)) {
     return <AdminOverviewTab />;
   }
 
-  if (role === "TEAM_LEAD" || role === "LEAD_TRAINEE") {
+  if (isTeamLeadRole(role)) {
     return <TeamLeadOverviewTab />;
   }
 

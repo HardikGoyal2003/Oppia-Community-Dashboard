@@ -74,8 +74,3 @@ export const TEAM_DEFINITIONS_BY_ID = indexTeamDefinitions(
 export const TEAM_DEFINITIONS_BY_KEY = indexTeamDefinitions(
   (team) => team.teamKey,
 );
-
-/** Team definitions indexed by their linked GitHub project name. */
-export const TEAM_DEFINITIONS_BY_LINKED_PROJECT = indexTeamDefinitions(
-  (team) => team.linkedProject,
-);

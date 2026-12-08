@@ -39,10 +39,10 @@ export type FirestoreDataJobRun = Omit<
 };
 
 /** Summary recorded when a data-job run fails or is interrupted. */
-export const FAILED_DATA_JOB_SUMMARY = "Job failed.";
+const FAILED_DATA_JOB_SUMMARY = "Job failed.";
 
 /** Error recorded on runs that were interrupted before finishing. */
-export const STALE_DATA_JOB_RUN_ERROR_MESSAGE =
+const STALE_DATA_JOB_RUN_ERROR_MESSAGE =
   "Run timed out or was interrupted before it could finish. Re-run the job to continue.";
 
 /**

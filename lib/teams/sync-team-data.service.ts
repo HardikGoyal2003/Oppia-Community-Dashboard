@@ -1,5 +1,6 @@
 import { getUsersByRoles, type UserRecord } from "@/db/users/users.db";
 import { getTeamById, upsertTeam } from "@/db/teams/teams.db";
+import { isTeamLeadRole } from "@/lib/auth/roles";
 import { TEAM_DEFINITIONS } from "@/lib/domain/team-definitions";
 import type {
   TeamLead,
@@ -24,7 +25,7 @@ function buildLeadsByTeamId(users: UserRecord[]): Map<string, TeamLead[]> {
       users
         .filter(
           (user) =>
-            (user.role === "TEAM_LEAD" || user.role === "LEAD_TRAINEE") &&
+            isTeamLeadRole(user.role) &&
             user.platform === team.platform &&
             user.team === team.teamKey &&
             Boolean(user.githubUsername.trim()),

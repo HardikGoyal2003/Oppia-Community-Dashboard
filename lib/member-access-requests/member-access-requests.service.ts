@@ -1,7 +1,7 @@
 import { getKnownRoleDisplayLabel } from "@/lib/auth/role-display";
 import type { ContributionPlatform, UserRole } from "@/lib/auth/auth.types";
 import { isAssignableUserRole } from "@/lib/auth/roles";
-import { DbValidationError } from "@/lib/errors";
+import { DbValidationError } from "@/db/db.errors";
 import {
   getMemberAccessRequestById as getMemberAccessRequestByIdRecord,
   getPendingMemberAccessRequestsByPlatformAndRoles as getPendingMemberAccessRequestsByPlatformAndRolesRecord,

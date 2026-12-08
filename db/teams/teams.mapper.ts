@@ -1,5 +1,6 @@
 import { Timestamp } from "firebase-admin/firestore";
 import { DbValidationError } from "@/db/db.errors";
+import { isTeamLeadRole } from "@/lib/auth/roles";
 import type { TeamLead, TeamMember, TeamModel } from "@/lib/domain/teams.types";
 import {
   assertTimestamp,
@@ -42,7 +43,7 @@ function assertFirestoreTeamLeads(
       "Each team lead username must be a non-empty string.",
     );
 
-    if (lead.role !== "TEAM_LEAD" && lead.role !== "LEAD_TRAINEE") {
+    if (!isTeamLeadRole(lead.role)) {
       throw new DbValidationError(
         "leads.role",
         "Each team lead role must be TEAM_LEAD or LEAD_TRAINEE.",

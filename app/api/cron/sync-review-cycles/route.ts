@@ -1,13 +1,6 @@
 import { NextResponse } from "next/server";
-import { readEnv } from "@/lib/config/server";
+import { isAuthorizedCronRequest } from "@/lib/auth/cron";
 import { syncReviewCycles } from "@/lib/team-activity/sync-review-cycles.service";
-
-function isAuthorizedCronRequest(req: Request): boolean {
-  const cronSecret = readEnv("CRON_SECRET");
-  if (!cronSecret) return false;
-  const authorization = req.headers.get("authorization");
-  return authorization === `Bearer ${cronSecret}`;
-}
 
 export async function GET(req: Request) {
   if (!isAuthorizedCronRequest(req)) {

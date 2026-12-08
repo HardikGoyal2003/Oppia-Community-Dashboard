@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth/auth.options";
+import { requireSuperAdmin } from "@/lib/auth/session";
+import { isDevelopmentMode } from "@/lib/config/server";
 import {
   listAvailableCronJobs,
   runCronJob,
@@ -11,23 +11,15 @@ type CronJobRunRequestBody = {
   jobKey?: string;
 };
 
-function isDevelopmentMode(): boolean {
-  return process.env.NODE_ENV === "development";
-}
-
-function isSuperAdmin(role: string | undefined): boolean {
-  return role === "SUPER_ADMIN";
-}
-
 export async function GET() {
   if (!isDevelopmentMode()) {
     return NextResponse.json({ error: "Not found." }, { status: 404 });
   }
 
-  const session = await getServerSession(authOptions);
+  const auth = await requireSuperAdmin();
 
-  if (!session || !session.user || !isSuperAdmin(session.user.role)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+  if (auth.response) {
+    return auth.response;
   }
 
   return NextResponse.json({ jobs: listAvailableCronJobs() });
@@ -38,10 +30,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Not found." }, { status: 404 });
   }
 
-  const session = await getServerSession(authOptions);
+  const auth = await requireSuperAdmin();
 
-  if (!session || !session.user || !isSuperAdmin(session.user.role)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+  if (auth.response) {
+    return auth.response;
   }
 
   const body = (await req.json()) as CronJobRunRequestBody;
