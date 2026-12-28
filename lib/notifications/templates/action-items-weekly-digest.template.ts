@@ -1,3 +1,4 @@
+import { getJobRequestInstructions } from "@/lib/config/job-request-sheet.constants";
 import type { ActionItemPriority } from "@/lib/domain/action-items.types";
 import type { NotificationMessage } from "@/lib/domain/notifications.types";
 
@@ -203,7 +204,7 @@ function getDigestCopy(
   if (actionCount > 0 && jobCount > 0) {
     return {
       subject: `${teamLabel}: ${actionLabel} and ${jobLabel} need your attention — ${dateLabel}`,
-      title: `You have ${actionLabel} and ${jobLabel} for ${teamLabel}. Please review them in the dashboard and the server jobs sheet.`,
+      title: `You have ${actionLabel} and ${jobLabel} for ${teamLabel}. Please follow up with the server admins about pending jobs.`,
       intro: `You have ${actionLabel} requiring your attention and ${jobLabel} for your team. Please review them as soon as possible.`,
     };
   }
@@ -213,7 +214,7 @@ function getDigestCopy(
 
     return {
       subject: `${teamLabel}: ${jobLabel} — ${dateLabel}`,
-      title: `You have ${jobLabel} for ${teamLabel}. Please review ${pronoun} in the server jobs sheet.`,
+      title: `You have ${jobLabel} for ${teamLabel}. Please follow up with the server admins.`,
       intro: `You have ${jobLabel} for your team. Please review ${pronoun} as soon as possible.`,
     };
   }
@@ -238,6 +239,7 @@ export function buildWeeklyActionItemsDigest(
   input: WeeklyDigestInput,
 ): NotificationMessage {
   const { teamName, appBaseUrl, items, jobs, jobRequestSheetUrl } = input;
+  const jobInstructions = getJobRequestInstructions(jobs.length);
   const teamShortLabel = getTeamLabel(teamName);
   const teamLabel = `${teamShortLabel} Team`;
   const dateLabel = formatDateLabel(input.dateKey);
@@ -289,7 +291,8 @@ export function buildWeeklyActionItemsDigest(
 
     textLines.push(
       "",
-      `Track job requests for your team here: ${jobRequestSheetUrl}`,
+      jobInstructions,
+      `View request details in the server jobs sheet: ${jobRequestSheetUrl}`,
       "",
     );
   }
@@ -303,7 +306,7 @@ export function buildWeeklyActionItemsDigest(
 
   textLines.push(
     jobs.length > 0 && sortedItems.length === 0
-      ? "Please do not reply to this email. Use the server jobs sheet."
+      ? "Please do not reply to this email."
       : "Please do not reply to this email. Use the dashboard.",
     "",
     "Thanks,",
@@ -355,7 +358,8 @@ export function buildWeeklyActionItemsDigest(
       ? `
   <h3 style="font-size:15px;margin:18px 0 8px;">Jobs pending testing</h3>
   <ul style="padding-left:22px;">${htmlJobs}</ul>
-  <p><a href="${escapeHtml(jobRequestSheetUrl)}">Track job requests for your team in the server jobs sheet.</a></p>`
+  <p>${escapeHtml(jobInstructions)}</p>
+  <p><a href="${escapeHtml(jobRequestSheetUrl)}">View request details in the server jobs sheet.</a></p>`
       : "";
 
   const dashboardLinkSection =

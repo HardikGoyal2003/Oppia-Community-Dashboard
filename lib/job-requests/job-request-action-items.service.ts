@@ -2,7 +2,10 @@ import {
   getCurrentSchemaVersion,
   SCHEMA_KEYS,
 } from "@/db/schema/schema-version";
-import { JOB_REQUEST_ACTION_ITEM_RULE_KEY } from "@/lib/config/job-request-sheet.constants";
+import {
+  getJobRequestInstructions,
+  JOB_REQUEST_ACTION_ITEM_RULE_KEY,
+} from "@/lib/config/job-request-sheet.constants";
 import type { ActionItemModel } from "@/lib/domain/action-items.types";
 import type { ServerJobRequest } from "@/lib/domain/job-requests.types";
 import { TEAM_DEFINITIONS_BY_KEY } from "@/lib/domain/team-definitions";
@@ -86,15 +89,6 @@ function buildJobActionItemMessage(request: ServerJobRequest): string {
 }
 
 /**
- * Builds the action-item reason for an overdue job request.
- *
- * @returns The action-item reason.
- */
-function buildJobActionItemReason(): string {
-  return `The request has been waiting at least ${JOB_REQUEST_OVERDUE_AFTER_DAYS} days for the team to test it. Check the PR and instructions in the server jobs sheet.`;
-}
-
-/**
  * Turns overdue job requests into transient action items so they appear next to
  * the rule-derived items in the dashboard. Nothing is persisted: the sheet
  * stays the source of truth, and the weekly digest keeps rendering jobs in its
@@ -142,7 +136,7 @@ export async function getOverdueJobActionItems(scope: {
         ruleKey: JOB_REQUEST_ACTION_ITEM_RULE_KEY,
         message: buildJobActionItemMessage(request),
         priority: "high",
-        reason: buildJobActionItemReason(),
+        reason: getJobRequestInstructions(1),
         detectedAt: parseDateValue(request.submittedAt) ?? now,
         lastDetectedAt: now,
         firstNotifiedAt: null,
