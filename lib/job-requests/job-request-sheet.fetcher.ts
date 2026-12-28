@@ -226,19 +226,13 @@ function getWaitingDays(submittedAt: Date | null, now: Date): number | null {
  * @param row The parsed CSV row.
  * @param indexes The located column indexes.
  * @param now The reference time used to measure how long the request has waited.
- * @returns The job request, or null when the row has no job names.
+ * @returns The job request, with an empty list for unnamed server actions.
  */
 function mapJobRequestRow(
   row: string[],
   indexes: Record<SheetColumn, number>,
   now: Date,
-): ServerJobRequest | null {
-  const jobNames = parseJobNames(getCell(row, indexes.jobNames));
-
-  if (jobNames.length === 0) {
-    return null;
-  }
-
+): ServerJobRequest {
   const teamValue = getCell(row, indexes.team);
   const rawSubmittedAt = getCell(row, indexes.submittedAt);
   const submittedAt = parseSheetTimestamp(rawSubmittedAt);
@@ -247,7 +241,7 @@ function mapJobRequestRow(
   return {
     teamKey: resolveJobRequestTeamKey(teamValue),
     teamValue,
-    jobNames,
+    jobNames: parseJobNames(getCell(row, indexes.jobNames)),
     status: getCell(row, indexes.status),
     prUrl: getCell(row, indexes.prUrl),
     docUrl: getCell(row, indexes.docUrl),
@@ -263,7 +257,7 @@ function mapJobRequestRow(
  * Checks whether a job request still needs attention.
  *
  * @param request The job request to inspect.
- * @returns True when the request has jobs and is not marked complete.
+ * @returns True when the request is not marked complete.
  */
 function isPendingJobRequest(request: ServerJobRequest): boolean {
   return !COMPLETED_STATUS_PATTERN.test(request.status);
@@ -309,7 +303,7 @@ export async function fetchPendingJobRequests(): Promise<ServerJobRequest[]> {
   for (const row of rows.slice(1)) {
     const request = mapJobRequestRow(row, indexes, now);
 
-    if (request && isPendingJobRequest(request)) {
+    if (isPendingJobRequest(request)) {
       requests.push(request);
     }
   }
