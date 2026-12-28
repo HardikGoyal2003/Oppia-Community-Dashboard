@@ -3,7 +3,11 @@ import type { ContributionPlatform } from "@/lib/auth/auth.types";
 import { normalizeGithubUsername } from "@/lib/utils/username.utils";
 import { REVIEWER_REPORT_PLATFORM } from "./reviewer-platform.constants";
 import { upsertTeamReviewers } from "@/db/team-reviewers/team-reviewers.db";
-import { getReviewers, upsertReviewers } from "@/db/reviewers/reviewers.db";
+import {
+  getReviewerMemberships,
+  updateReviewerMemberships,
+  upsertReviewers,
+} from "@/db/reviewers/reviewers.db";
 import type {
   TeamReviewersDocument,
   ReviewerDocument,
@@ -93,8 +97,6 @@ export async function syncReviewerTeams(): Promise<SyncSummary> {
     lastUpdated: new Date(),
   };
 
-  await upsertTeamReviewers(platform, teamDoc);
-
   const memberToTeams = new Map<string, string[]>();
   for (const team of fetchedTeams) {
     for (const member of team.members) {
@@ -105,38 +107,25 @@ export async function syncReviewerTeams(): Promise<SyncSummary> {
     }
   }
 
-  let initialDocsCreated = 0;
-  let teamsUpdated = 0;
-
-  // One read for every member instead of a per-member lookup, then one batched
-  // write. Existing docs keep their metrics; only changed memberships are
-  // rewritten.
-  const existingReviewers = await getReviewers(
-    platform,
-    Array.from(memberToTeams.keys()),
-  );
-  const updates: Array<{
-    login: string;
-    doc: Omit<ReviewerDocument, "schemaVersion">;
-  }> = [];
-
-  for (const [login, teams] of memberToTeams) {
-    const existing = existingReviewers.get(login);
-
-    if (!existing) {
-      updates.push({ login, doc: buildEmptyReviewer(platform, teams) });
-      initialDocsCreated++;
-      continue;
-    }
-
-    if (!sameTeams(existing.teams, teams)) {
-      const writable: Omit<ReviewerDocument, "schemaVersion"> = existing;
-      updates.push({ login, doc: { ...writable, teams } });
-      teamsUpdated++;
+  const storedMemberships = await getReviewerMemberships(platform);
+  const changes: Array<{ login: string; teams: string[] }> = [];
+  for (const [login, current] of storedMemberships) {
+    const teams = memberToTeams.get(login) ?? [];
+    if (!sameTeams(current, teams)) {
+      changes.push({ login, teams });
     }
   }
 
-  await upsertReviewers(platform, updates);
+  const newReviewers = Array.from(memberToTeams)
+    .filter(([login]) => !storedMemberships.has(login))
+    .map(([login, teams]) => ({
+      login,
+      doc: buildEmptyReviewer(platform, teams),
+    }));
+
+  await upsertTeamReviewers(platform, teamDoc);
+  await updateReviewerMemberships(platform, changes);
+  await upsertReviewers(platform, newReviewers);
 
   const totalMembersCount = fetchedTeams.reduce(
     (sum, team) => sum + team.members.length,
@@ -147,7 +136,7 @@ export async function syncReviewerTeams(): Promise<SyncSummary> {
     platform,
     syncedTeamsCount: fetchedTeams.length,
     totalMembersCount,
-    initialDocsCreated,
-    teamsUpdated,
+    initialDocsCreated: newReviewers.length,
+    teamsUpdated: changes.length,
   };
 }

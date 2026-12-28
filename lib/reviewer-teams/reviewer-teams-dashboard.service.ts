@@ -203,17 +203,23 @@ export async function getMyReviewerReport(
     return null;
   }
 
-  const avatarUrl =
-    teamReviewers?.teams
-      .flatMap((team) => team.members)
-      .find((member) => normalizeGithubUsername(member.username) === login)
-      ?.avatarUrl ?? "";
+  const teams: string[] = [];
+  let avatarUrl = "";
+  for (const team of teamReviewers?.teams ?? []) {
+    const member = team.members.find(
+      (member) => normalizeGithubUsername(member.username) === login,
+    );
+    if (member) {
+      teams.push(team.teamSlug);
+      avatarUrl ||= member.avatarUrl;
+    }
+  }
 
   return {
     platform,
     username: login,
     lastSyncedAt: reviewer.lastUpdated.toISOString(),
-    teams: reviewer.teams,
+    teams,
     reviewer: buildMember(login, avatarUrl, reviewer, Date.now()),
   };
 }
