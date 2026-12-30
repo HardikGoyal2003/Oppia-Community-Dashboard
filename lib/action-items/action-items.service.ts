@@ -13,6 +13,8 @@ import {
   TEAM_DEFINITIONS_BY_KEY,
 } from "@/lib/domain/team-definitions";
 import { getOverdueJobActionItems } from "@/lib/job-requests/job-request-action-items.service";
+import { APPLICATION_RULE_KEY } from "@/lib/config/application-sheet.constants";
+import { getApplicationActionItems } from "@/lib/team-reports/applications.service";
 import { getTeamReportsSnapshot } from "@/lib/team-reports/team-reports.service";
 
 /**
@@ -142,7 +144,8 @@ export async function syncActionItems(): Promise<ActionItemSyncSummary> {
 }
 
 /**
- * Orders action items for display by priority, then newest detections.
+ * Orders by priority, grouping applications oldest first before other
+ * items of the same priority, which retain newest-first ordering.
  *
  * @param left The first item.
  * @param right The second item.
@@ -160,15 +163,18 @@ function compareActionItemsForDisplay(
     return priorityDiff;
   }
 
-  return right.detectedAt.getTime() - left.detectedAt.getTime();
+  const leftApplication = left.ruleKey === APPLICATION_RULE_KEY;
+  const rightApplication = right.ruleKey === APPLICATION_RULE_KEY;
+  if (leftApplication !== rightApplication) return leftApplication ? -1 : 1;
+
+  const ageDifference = right.detectedAt.getTime() - left.detectedAt.getTime();
+  return leftApplication ? -ageDifference : ageDifference;
 }
 
 /**
  * Syncs the persisted action items and returns everything visible for the
- * requested scope. Overdue job requests are merged in as transient action
- * items so team leads see them in the dashboard and team reports alongside the
- * rule-derived items; they are not persisted, so the weekly digest still
- * renders jobs in its own section.
+ * requested scope. Sheet-backed applications and overdue jobs are read
+ * on demand so changes are reflected without storing them in Firestore.
  *
  * @param scope The requested action-item scope.
  * @returns The synced, merged, and sorted action items for the scope.
@@ -178,10 +184,13 @@ export async function getSyncedActionItems(scope: {
 }): Promise<ActionItemModel[]> {
   await syncActionItems();
 
-  const [items, jobItems] = await Promise.all([
+  const [items, jobItems, applicationItems] = await Promise.all([
     scope.teamId ? getActionItemsByTeamId(scope.teamId) : getActionItems(),
-    getOverdueJobActionItems({ teamId: scope.teamId }),
+    getOverdueJobActionItems(scope),
+    getApplicationActionItems(scope),
   ]);
 
-  return [...items, ...jobItems].sort(compareActionItemsForDisplay);
+  return [...items, ...jobItems, ...applicationItems].sort(
+    compareActionItemsForDisplay,
+  );
 }

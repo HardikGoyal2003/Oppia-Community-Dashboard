@@ -8,6 +8,7 @@ export type ActionItem = {
   teamKey: string;
   teamName: string;
   ruleKey: string;
+  applicationRow?: number;
   message: string;
   priority: "high" | "medium" | "low";
   reason: string;

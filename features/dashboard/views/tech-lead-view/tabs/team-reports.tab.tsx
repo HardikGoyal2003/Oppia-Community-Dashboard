@@ -11,6 +11,7 @@ import { getActiveActionItemsForTeam } from "@/features/dashboard/shared/action-
 import type { ActionItem } from "@/features/dashboard/shared/action-items/action-items.types";
 import { JobRequestSheetLink } from "@/features/dashboard/shared/action-items/components/job-request-sheet-link";
 import { JOB_REQUEST_ACTION_ITEM_RULE_KEY } from "@/lib/config/job-request-sheet.constants";
+import { APPLICATION_SHEET_URL } from "@/lib/config/application-sheet.constants";
 
 type TeamLead = {
   role: "TEAM_LEAD" | "LEAD_TRAINEE";
@@ -149,6 +150,16 @@ function TeamActionItemsPanel({
                 <p className="text-xs leading-5 text-slate-500">
                   {item.reason}
                 </p>
+                {item.applicationRow && (
+                  <a
+                    href={`${APPLICATION_SHEET_URL}&range=A${item.applicationRow}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-[11px] font-semibold text-blue-700 hover:underline"
+                  >
+                    Open application
+                  </a>
+                )}
                 {item.ruleKey === JOB_REQUEST_ACTION_ITEM_RULE_KEY && (
                   <JobRequestSheetLink />
                 )}
