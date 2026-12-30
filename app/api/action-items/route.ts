@@ -9,7 +9,7 @@ import {
 
 /**
  * Returns the tracked action items for the caller's scope, syncing them from
- * the latest team reports first and merging in overdue job requests, so the
+ * the latest team reports first and merging in applications and overdue jobs, so the
  * dashboard and team reports always reflect current data.
  */
 export async function GET(req: Request) {
